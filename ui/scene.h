@@ -293,6 +293,7 @@ struct UI {
   // Seite 3 (Temperatur)
   lv_obj_t *p3_title, *p3_floor_btns[4], *p3_control_btns[4];
   lv_obj_t *p3_boiler_line, *p3_waepu_line, *p3_outdoor_line, *p3_eg_wc_line, *p3_dg_line;
+  lv_obj_t *p3_legend_labels[5];  // Für Live-Temperatur-Werte in der Legende
   std::array<lv_point_precise_t, 144> p3_boiler_pts{}, p3_waepu_pts{}, p3_outdoor_pts{}, p3_eg_wc_pts{}, p3_dg_pts{};
 };
 inline UI ui;
@@ -658,8 +659,8 @@ inline lv_obj_t *line_obj(lv_obj_t *p, uint32_t col, int w, lv_opa_t opa = LV_OP
 // ---------------------------------------------------------------------------
 // Aufbau Seite 3: Temperaturdiagramm über 36h
 // ---------------------------------------------------------------------------
-constexpr int TX0 = 50, TX1 = 452, TY0 = 384, TY1 = 150;
-constexpr float T_MIN = -10.0f, T_MAX = 70.0f;  // Temperaturbereich für das Diagramm
+constexpr int TX0 = 50, TX1 = 452, TY0 = 375, TY1 = 165;
+constexpr float T_MIN = -15.0f, T_MAX = 65.0f;  // Temperaturbereich für das Diagramm
 inline int temp_chart_x(int slot) { return TX0 + (int) lroundf((TX1 - TX0) * slot / 144.0f); }
 inline int temp_chart_y(float temp) { 
   return TY0 - (int) lroundf((TY0 - TY1) * std::clamp((temp - T_MIN) / (T_MAX - T_MIN), 0.0f, 1.0f));
@@ -703,26 +704,37 @@ inline void build_page3(lv_obj_t *p) {
   ui.p3_control_btns[2] = rounded_btn(p, 134, 164, 50, 36, "⚙", FAINT);  // Settings
   ui.p3_control_btns[3] = rounded_btn(p, 190, 164, 50, 36, "?", FAINT);  // Info
   
-  // Raster und Achsen für Temperatur-Diagramm
-  for (int k = 0; k <= 4; k++) {
-    float temp = T_MIN + k * (T_MAX - T_MIN) / 4;
+  // Raster und Achsen für Temperatur-Diagramm mit Skala: -10°, 0°, 10°...60°
+  const float scale_temps[8] = {-10.0f, 0.0f, 10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f};
+  for (int i = 0; i < 8; i++) {
+    float temp = scale_temps[i];
     int y = temp_chart_y(temp);
-    lv_obj_t *g = box(p, TX0, y, TX1 - TX0, 1);
-    lv_obj_set_style_bg_color(g, hex(0xFFFFFF), 0);
-    lv_obj_set_style_bg_opa(g, 16, 0);
+    
+    // 0°-Linie: dicker und heller (speziell hervorgehoben)
+    if (temp == 0.0f) {
+      lv_obj_t *g = box(p, TX0, y, TX1 - TX0, 2);
+      lv_obj_set_style_bg_color(g, hex(0x00CCFF), 0);  // Cyan für 0°-Linie
+      lv_obj_set_style_bg_opa(g, 80, 0);
+    } else {
+      lv_obj_t *g = box(p, TX0, y, TX1 - TX0, 1);
+      lv_obj_set_style_bg_color(g, hex(0xFFFFFF), 0);
+      lv_obj_set_style_bg_opa(g, 16, 0);
+    }
+    
     char buf[8];
     snprintf(buf, sizeof buf, "%.0f°", temp);
     label(p, font.f14, MUTED, TX0 - 8, y - 8, 30, LV_TEXT_ALIGN_RIGHT, buf);
   }
   label(p, font.f14, MUTED, TX0 - 8, TY1 - 26, 30, LV_TEXT_ALIGN_RIGHT, "°C");
   
-  // X-Achse: Zeit-Labels für 36h
+  // X-Achse: Zeit-Labels für 36h (Y-Position reduziert: TY0 + 8 → TY0 + 2)
   static const char *xlab[5] = {"0h", "9h", "18h", "27h", "36h"};
   for (int h = 0; h <= 4; h++)
-    label(p, font.f14, MUTED, temp_chart_x((h * 144) / 4), TY0 + 8, 50, LV_TEXT_ALIGN_CENTER, xlab[h]);
+    label(p, font.f14, MUTED, temp_chart_x((h * 144) / 4), TY0 + 2, 50, LV_TEXT_ALIGN_CENTER, xlab[h]);
   
-  // Temperatur-Linien
-  const uint32_t colors[5] = {0xFF6A2B, 0x2EB8FF, 0x33D6FF, 0xFFB627, 0x2EE6A6};
+  // Temperatur-Linien mit neuen Farben
+  // Farben: Boiler (Orange), WÄPU VL (GELB), Außen (Cyan), EG WC (Ultramarinblau), DG (Grün)
+  const uint32_t colors[5] = {0xFF6A2B, 0xFFD700, 0x33D6FF, 0x0047AB, 0x2EE6A6};
   const char *names[5] = {"Boiler", "WÄPU VL", "Außen", "EG WC", "DG"};
   
   ui.p3_boiler_line = line_obj(p, colors[0], 2);
@@ -731,13 +743,15 @@ inline void build_page3(lv_obj_t *p) {
   ui.p3_eg_wc_line = line_obj(p, colors[3], 2);
   ui.p3_dg_line = line_obj(p, colors[4], 2);
   
-  // Legende unten
+  // Legende unten mit dynamischen Temperatur-Werten
+  // Y-Position reduziert: 414 → 400 (dichter ans Diagramm)
   int x = 50;
   for (int i = 0; i < 5; i++) {
-    lv_obj_t *b = box(p, x, 431, 10, 2);
+    lv_obj_t *b = box(p, x, 400, 10, 2);
     lv_obj_set_style_bg_color(b, hex(colors[i]), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-    label(p, font.f12, MUTED, x + 14, 426, 60, LV_TEXT_ALIGN_LEFT, names[i]);
+    // Label mit Platzhalter, wird in update_page3() aktualisiert
+    ui.p3_legend_labels[i] = label(p, font.f12, MUTED, x + 14, 395, 60, LV_TEXT_ALIGN_LEFT, names[i]);
     x += 72;
   }
 }
@@ -1373,6 +1387,7 @@ inline void update_page2() {
 }
 
 inline void update_page3() {
+  char buf[64];
   int n = 0;
   for (int i = 0; i < 144; i++) {
     if (!temp_hist.valid[i])
@@ -1390,6 +1405,28 @@ inline void update_page3() {
   lv_line_set_points(ui.p3_outdoor_line, ui.p3_outdoor_pts.data(), n);
   lv_line_set_points(ui.p3_eg_wc_line, ui.p3_eg_wc_pts.data(), n);
   lv_line_set_points(ui.p3_dg_line, ui.p3_dg_pts.data(), n);
+  
+  // Update Legende mit aktuellen Temperaturwerten
+  if (!std::isnan(in.boiler_temp)) {
+    snprintf(buf, sizeof buf, "Boiler: %.0f°", in.boiler_temp);
+    set_text(ui.p3_legend_labels[0], buf);
+  }
+  if (!std::isnan(in.waepu_vl_temp)) {
+    snprintf(buf, sizeof buf, "WÄPU: %.0f°", in.waepu_vl_temp);
+    set_text(ui.p3_legend_labels[1], buf);
+  }
+  if (!std::isnan(in.outdoor_temp)) {
+    snprintf(buf, sizeof buf, "Außen: %.0f°", in.outdoor_temp);
+    set_text(ui.p3_legend_labels[2], buf);
+  }
+  if (!std::isnan(in.climate_eg_wc_ist)) {
+    snprintf(buf, sizeof buf, "EG WC: %.0f°", in.climate_eg_wc_ist);
+    set_text(ui.p3_legend_labels[3], buf);
+  }
+  if (!std::isnan(in.climate_dg_ist)) {
+    snprintf(buf, sizeof buf, "DG: %.0f°", in.climate_dg_ist);
+    set_text(ui.p3_legend_labels[4], buf);
+  }
 }
 
 inline void update_dots() {
