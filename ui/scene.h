@@ -364,6 +364,8 @@ inline esphome::ESPPreferenceObject temp_hist_pref;
 inline bool temp_hist_loaded = false;
 inline int temp_hist_slot = -1;
 
+inline uint32_t day_key();  // Forward declaration
+
 inline void temp_hist_clear(uint32_t day) {
   memset(&temp_hist, 0, sizeof temp_hist);
   temp_hist.day = day;
