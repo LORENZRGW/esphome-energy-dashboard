@@ -32,14 +32,32 @@ using dashboard::nz;
 struct Inputs {
   // Leistung (W): grid + Bezug / - Einspeisung, bat + Entladen / - Laden
   float pv = NAN, grid = NAN, bat = NAN, home = NAN, rod = NAN;
-  float soc = NAN, boiler_temp = NAN;
+  float soc = NAN;
   // Tageswerte (kWh bzw. m³)
   float pv_day = NAN, hoy_day = 0, import_day = NAN, export_day = NAN, home_day = NAN;
   float charge_day = NAN, discharge_day = NAN, rod_day = NAN, gas_day = NAN, water_day = NAN;
   float forecast_today = NAN, forecast_tomorrow = NAN;
-  // Temperaturen (°C)
+  // System-Temperaturen (°C)
   float waepu_vl_temp = NAN, outdoor_temp = NAN;
-  float climate_ug_bad_ist = NAN, climate_eg_wohnen_ist = NAN, climate_dg_beratung_ist = NAN;
+  float boiler_temp = NAN;
+  
+  // Alle Raum-Temperaturen (IST und SOLL) für Floor-Popups
+  // UG (4 Räume)
+  float climate_ug_bad_ist = NAN, climate_ug_bad_soll = NAN;
+  float climate_ug_basteln_ist = NAN, climate_ug_basteln_soll = NAN;
+  float climate_ug_gaste_ist = NAN, climate_ug_gaste_soll = NAN;
+  float climate_ug_schlafen_ist = NAN, climate_ug_schlafen_soll = NAN;
+  // EG (2 Räume)
+  float climate_eg_wohnen_ist = NAN, climate_eg_wohnen_soll = NAN;
+  float climate_eg_wc_ist = NAN, climate_eg_wc_soll = NAN;
+  // OG (4 Räume)
+  float climate_og_ankleide_ist = NAN, climate_og_ankleide_soll = NAN;
+  float climate_og_bad_ist = NAN, climate_og_bad_soll = NAN;
+  float climate_og_buro_ist = NAN, climate_og_buro_soll = NAN;
+  float climate_og_schlafen_ist = NAN, climate_og_schlafen_soll = NAN;
+  // DG (1 Raum)
+  float climate_dg_beratung_ist = NAN, climate_dg_beratung_soll = NAN;
+  
   std::string next_rising, next_setting;
   bool online = false;
 };
@@ -259,6 +277,15 @@ struct Particle {
   float x, y, vx, vy, life;
 };
 
+// Floor-Popup: Raumliste für eine Etage
+struct FloorPopup {
+  lv_obj_t *obj = nullptr;      // Popup-Hintergrund
+  int floor_id = -1;            // 0=UG, 1=EG, 2=OG, 3=DG
+  lv_obj_t *room_labels[4];     // Maximal 4 Raum-Einträge
+  int room_count = 0;           // Anzahl der Räume in dieser Etage
+};
+inline FloorPopup floor_popup;
+
 struct UI {
   lv_obj_t *page = nullptr, *page2 = nullptr, *page3 = nullptr;
   // Himmel
@@ -296,6 +323,13 @@ struct UI {
   lv_obj_t *p3_boiler_line, *p3_waepu_line, *p3_outdoor_line, *p3_ug_bad_line, *p3_eg_wohnen_line, *p3_dg_beratung_line;
   lv_obj_t *p3_legend_labels[6];  // Für Live-Temperatur-Werte in der Legende
   std::array<lv_point_precise_t, 144> p3_boiler_pts{}, p3_waepu_pts{}, p3_outdoor_pts{}, p3_ug_bad_pts{}, p3_eg_wohnen_pts{}, p3_dg_beratung_pts{};
+  
+  // Floor-Popups (Raumlisten)
+  lv_obj_t *popup_obj = nullptr;        // Aktives Popup-Fenster
+  lv_obj_t *popup_title = nullptr;      // Titel (z. B. "UG")
+  lv_obj_t *popup_room_labels[4];       // 4 Raum-Einträge
+  lv_obj_t *popup_back_btn = nullptr;   // "← Zurück" Button
+  int popup_active_floor = -1;          // -1 = kein Popup, 0=UG, 1=EG, 2=OG, 3=DG
 };
 inline UI ui;
 
@@ -662,7 +696,7 @@ inline lv_obj_t *line_obj(lv_obj_t *p, uint32_t col, int w, lv_opa_t opa = LV_OP
 // ---------------------------------------------------------------------------
 // Aufbau Seite 3: Temperaturdiagramm über 36h
 // ---------------------------------------------------------------------------
-constexpr int TX0 = 50, TX1 = 452, TY0 = 445, TY1 = 235;
+constexpr int TX0 = 50, TX1 = 452, TY0 = 425, TY1 = 215;
 constexpr float T_MIN = -15.0f, T_MAX = 65.0f;  // Temperaturbereich für das Diagramm
 inline int temp_chart_x(int slot) { return TX0 + (int) lroundf((TX1 - TX0) * slot / 144.0f); }
 inline int temp_chart_y(float temp) { 
@@ -686,6 +720,115 @@ inline lv_obj_t *rounded_btn(lv_obj_t *parent, int x, int y, int w, int h, const
   lv_obj_set_style_text_font(lbl, font.f20b, 0);
   lv_obj_center(lbl);
   return btn;
+}
+
+// Floor-Popup schließen
+inline void close_floor_popup() {
+  if (ui.popup_obj) {
+    lv_obj_delete(ui.popup_obj);
+    ui.popup_obj = nullptr;
+    ui.popup_active_floor = -1;
+  }
+}
+
+// Floor-Popup öffnen für eine bestimmte Etage (0=UG, 1=EG, 2=OG, 3=DG)
+inline void show_floor_popup(int floor) {
+  close_floor_popup();
+  
+  // Raum-Daten für jede Etage: {name, ist_wert, soll_wert}
+  struct RoomData {
+    const char *name;
+    float *ist;
+    float *soll;
+  };
+  
+  RoomData rooms[4][4] = {
+    // UG (4 Räume)
+    {
+      {"UG Bad", &in.climate_ug_bad_ist, &in.climate_ug_bad_soll},
+      {"UG Basteln", &in.climate_ug_basteln_ist, &in.climate_ug_basteln_soll},
+      {"UG Gäste", &in.climate_ug_gaste_ist, &in.climate_ug_gaste_soll},
+      {"UG Schlafen", &in.climate_ug_schlafen_ist, &in.climate_ug_schlafen_soll}
+    },
+    // EG (2 Räume)
+    {
+      {"EG Wohnen", &in.climate_eg_wohnen_ist, &in.climate_eg_wohnen_soll},
+      {"EG WC", &in.climate_eg_wc_ist, &in.climate_eg_wc_soll},
+      {nullptr, nullptr, nullptr},
+      {nullptr, nullptr, nullptr}
+    },
+    // OG (4 Räume)
+    {
+      {"OG Ankleide", &in.climate_og_ankleide_ist, &in.climate_og_ankleide_soll},
+      {"OG Bad", &in.climate_og_bad_ist, &in.climate_og_bad_soll},
+      {"OG Büro", &in.climate_og_buro_ist, &in.climate_og_buro_soll},
+      {"OG Schlafen", &in.climate_og_schlafen_ist, &in.climate_og_schlafen_soll}
+    },
+    // DG (1 Raum)
+    {
+      {"DG Beratung", &in.climate_dg_beratung_ist, &in.climate_dg_beratung_soll},
+      {nullptr, nullptr, nullptr},
+      {nullptr, nullptr, nullptr},
+      {nullptr, nullptr, nullptr}
+    }
+  };
+  
+  const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
+  int room_counts[4] = {4, 2, 4, 1};
+  
+  if (floor < 0 || floor >= 4) return;
+  
+  // Popup-Fenster (Modal, halbopak)
+  ui.popup_obj = lv_obj_create(lv_screen_active());
+  lv_obj_set_size(ui.popup_obj, 480, 480);
+  lv_obj_set_pos(ui.popup_obj, 0, 0);
+  lv_obj_set_style_bg_color(ui.popup_obj, hex(BG), 0);
+  lv_obj_set_style_bg_opa(ui.popup_obj, 220, 0);
+  lv_obj_set_style_border_width(ui.popup_obj, 0, 0);
+  
+  // Innere Popup-Box (weiße Rahmung)
+  lv_obj_t *popup_box = lv_obj_create(ui.popup_obj);
+  lv_obj_set_size(popup_box, 420, 380);
+  lv_obj_set_pos(popup_box, 30, 50);
+  lv_obj_set_style_bg_color(popup_box, hex(DISC), 0);
+  lv_obj_set_style_bg_opa(popup_box, LV_OPA_COVER, 0);
+  lv_obj_set_style_border_width(popup_box, 2, 0);
+  lv_obj_set_style_border_color(popup_box, hex(MUTED), 0);
+  lv_obj_set_style_radius(popup_box, 12, 0);
+  
+  // Titel (z. B. "UG")
+  ui.popup_title = label(popup_box, font.f24b, FG, 210, 10, 100, LV_TEXT_ALIGN_CENTER, floor_names[floor]);
+  
+  // Tabellen-Header
+  label(popup_box, font.f12, MUTED, 20, 45, 150, LV_TEXT_ALIGN_LEFT, "Raum");
+  label(popup_box, font.f12, MUTED, 170, 45, 50, LV_TEXT_ALIGN_CENTER, "IST");
+  label(popup_box, font.f12, MUTED, 230, 45, 50, LV_TEXT_ALIGN_CENTER, "SOLL");
+  label(popup_box, font.f12, MUTED, 300, 45, 100, LV_TEXT_ALIGN_CENTER, "🔧");
+  
+  // Raum-Einträge
+  int room_count = room_counts[floor];
+  for (int i = 0; i < room_count; i++) {
+    int y = 70 + i * 60;
+    RoomData &r = rooms[floor][i];
+    
+    if (!r.name) break;
+    
+    // Raum-Name
+    ui.popup_room_labels[i] = label(popup_box, font.f12, FG, 20, y, 150, LV_TEXT_ALIGN_LEFT, r.name);
+    
+    // IST und SOLL (werden später aktualisiert)
+    char buf[32];
+    snprintf(buf, sizeof buf, "%.1f°", nz(*r.ist));
+    label(popup_box, font.f12, FG, 170, y, 50, LV_TEXT_ALIGN_CENTER, buf);
+    
+    snprintf(buf, sizeof buf, "%.1f°", nz(*r.soll));
+    label(popup_box, font.f12, FG, 230, y, 50, LV_TEXT_ALIGN_CENTER, buf);
+  }
+  
+  // "← Zurück" Button
+  ui.popup_back_btn = rounded_btn(popup_box, 50, 320, 320, 40, "← Zurück", FAINT);
+  
+  ui.popup_active_floor = floor;
 }
 
 inline void build_page3(lv_obj_t *p) {
@@ -723,10 +866,9 @@ inline void build_page3(lv_obj_t *p) {
     }
     
     char buf[8];
-    snprintf(buf, sizeof buf, "%.0f°", temp);
+    snprintf(buf, sizeof buf, "%.0f°C", temp);
     label(p, font.f14, MUTED, TX0 - 8, y - 8, 30, LV_TEXT_ALIGN_RIGHT, buf);
   }
-  label(p, font.f14, MUTED, TX0 - 8, TY1 - 26, 30, LV_TEXT_ALIGN_RIGHT, "°C");
   
   // X-Achse: Zeit-Labels für 36h (Y-Position reduziert: TY0 + 8 → TY0 + 2)
   static const char *xlab[5] = {"0h", "9h", "18h", "27h", "36h"};
@@ -746,15 +888,16 @@ inline void build_page3(lv_obj_t *p) {
   ui.p3_dg_beratung_line = line_obj(p, colors[5], 2);
   
   // Legende unten mit dynamischen Temperatur-Werten
-  // Y-Position für Farbboxen: 465
-  int x = 50;
+  // Y-Position 2 Zeilen tiefer: 439 → 455
+  int x = 10;
   for (int i = 0; i < 6; i++) {
-    lv_obj_t *b = box(p, x, 465, 10, 2);
+    lv_obj_t *b = box(p, x, 455, 10, 2);
     lv_obj_set_style_bg_color(b, hex(colors[i]), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     // Label mit Platzhalter, wird in update_page3() aktualisiert
-    ui.p3_legend_labels[i] = label(p, font.f12, MUTED, x + 14, 460, 90, LV_TEXT_ALIGN_LEFT, names[i]);
-    x += 100;
+    // Breite reduziert: 90 → 70, um kompakt zu bleiben
+    ui.p3_legend_labels[i] = label(p, font.f12, MUTED, x + 14, 450, 70, LV_TEXT_ALIGN_LEFT, names[i]);
+    x += 78;
   }
 }
 

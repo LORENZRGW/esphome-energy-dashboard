@@ -19,12 +19,58 @@ sensor:
     on_value: [lambda: "dash::in.waepu_vl_temp = x;"]
   - id: !extend outdoor_temperature
     on_value: [lambda: "dash::in.outdoor_temp = x;"]
+  
+  # UG (4 Räume) - IST und SOLL
   - id: !extend climate_ug_bad_ist
     on_value: [lambda: "dash::in.climate_ug_bad_ist = x;"]
+  - id: !extend climate_ug_bad_soll
+    on_value: [lambda: "dash::in.climate_ug_bad_soll = x;"]
+  - id: !extend climate_ug_basteln_ist
+    on_value: [lambda: "dash::in.climate_ug_basteln_ist = x;"]
+  - id: !extend climate_ug_basteln_soll
+    on_value: [lambda: "dash::in.climate_ug_basteln_soll = x;"]
+  - id: !extend climate_ug_gaste_ist
+    on_value: [lambda: "dash::in.climate_ug_gaste_ist = x;"]
+  - id: !extend climate_ug_gaste_soll
+    on_value: [lambda: "dash::in.climate_ug_gaste_soll = x;"]
+  - id: !extend climate_ug_schlafen_ist
+    on_value: [lambda: "dash::in.climate_ug_schlafen_ist = x;"]
+  - id: !extend climate_ug_schlafen_soll
+    on_value: [lambda: "dash::in.climate_ug_schlafen_soll = x;"]
+  
+  # EG (2 Räume) - IST und SOLL
   - id: !extend climate_eg_wohnen_ist
     on_value: [lambda: "dash::in.climate_eg_wohnen_ist = x;"]
+  - id: !extend climate_eg_wohnen_soll
+    on_value: [lambda: "dash::in.climate_eg_wohnen_soll = x;"]
+  - id: !extend climate_eg_wc_ist
+    on_value: [lambda: "dash::in.climate_eg_wc_ist = x;"]
+  - id: !extend climate_eg_wc_soll
+    on_value: [lambda: "dash::in.climate_eg_wc_soll = x;"]
+  
+  # OG (4 Räume) - IST und SOLL
+  - id: !extend climate_og_ankleide_ist
+    on_value: [lambda: "dash::in.climate_og_ankleide_ist = x;"]
+  - id: !extend climate_og_ankleide_soll
+    on_value: [lambda: "dash::in.climate_og_ankleide_soll = x;"]
+  - id: !extend climate_og_bad_ist
+    on_value: [lambda: "dash::in.climate_og_bad_ist = x;"]
+  - id: !extend climate_og_bad_soll
+    on_value: [lambda: "dash::in.climate_og_bad_soll = x;"]
+  - id: !extend climate_og_buro_ist
+    on_value: [lambda: "dash::in.climate_og_buro_ist = x;"]
+  - id: !extend climate_og_buro_soll
+    on_value: [lambda: "dash::in.climate_og_buro_soll = x;"]
+  - id: !extend climate_og_schlafen_ist
+    on_value: [lambda: "dash::in.climate_og_schlafen_ist = x;"]
+  - id: !extend climate_og_schlafen_soll
+    on_value: [lambda: "dash::in.climate_og_schlafen_soll = x;"]
+  
+  # DG (1 Raum) - IST und SOLL
   - id: !extend climate_dg_beratung_ist
     on_value: [lambda: "dash::in.climate_dg_beratung_ist = x;"]
+  - id: !extend climate_dg_beratung_soll
+    on_value: [lambda: "dash::in.climate_dg_beratung_soll = x;"]
 
   - id: !extend solar_power
     on_value: [lambda: "dash::in.pv_day = x;"]
@@ -73,3 +119,4 @@ time:
         hours: 0
         then:
           - lambda: "dash::in.hoy_day = 0;"
+
