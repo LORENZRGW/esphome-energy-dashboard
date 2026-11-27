@@ -15,6 +15,14 @@ sensor:
     on_value: [lambda: "dash::in.soc = x;"]
   - id: !extend boiler_temperature
     on_value: [lambda: "dash::in.boiler_temp = x;"]
+  - id: !extend waepu_vl_temperature
+    on_value: [lambda: "dash::in.waepu_vl_temp = x;"]
+  - id: !extend outdoor_temperature
+    on_value: [lambda: "dash::in.outdoor_temp = x;"]
+  - id: !extend climate_eg_wc_ist
+    on_value: [lambda: "dash::in.climate_eg_wc_ist = x;"]
+  - id: !extend climate_beratung_dg_ist
+    on_value: [lambda: "dash::in.climate_dg_ist = x;"]
 
   - id: !extend solar_power
     on_value: [lambda: "dash::in.pv_day = x;"]

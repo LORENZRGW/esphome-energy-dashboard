@@ -76,12 +76,36 @@ lvgl:
         - arc: { hidden: true }
         - line: { hidden: true, points: ["0, 0", "1, 1"] }
         - image: { hidden: true, src: img_sun }
+    - id: page_temperature
+      bg_color: 0x0B0D10
+      # Button für Temperatur-Screen
+      widgets:
+        - button: { hidden: true }
+        - label: { hidden: true, text: "" }
+        - line: { hidden: true, points: ["0, 0", "1, 1"] }
 
   # Nach der letzten Seite wieder bei der ersten beginnen
   page_wrap: true
 
   on_ready:
     - lvgl.page.show: page_dashboard
+
+  # Touch-Handler für Seitennavigation (Tippen um Seiten zu wechseln)
+  on_screen_load:
+    - lambda: |-
+        lv_obj_add_event_cb(lv_screen_active(), [](lv_event_t *e) {
+          if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+            lv_obj_t *active = lv_screen_active();
+            if (active == id(page_dashboard).obj) {
+              lv_screen_load(id(page_today).obj);
+            } else if (active == id(page_today).obj) {
+              lv_screen_load(id(page_temperature).obj);
+            } else if (active == id(page_temperature).obj) {
+              lv_screen_load(id(page_dashboard).obj);
+            }
+            dash::on_page_change();
+          }
+        }, LV_EVENT_CLICKED, nullptr);
 
 esphome:
   on_boot:
@@ -111,7 +135,7 @@ esphome:
             dash::cfg.price_export = ${price_export};
             dash::cfg.show_fps = ${show_fps};
             dash::now_fn = []() { return id(ha_time).now(); };
-            dash::build(id(page_dashboard).obj, id(page_today).obj);
+            dash::build(id(page_dashboard).obj, id(page_today).obj, id(page_temperature).obj);
 
 interval:
   # Animationen (~30 Bilder/s), nur wenn die Flussseite sichtbar und das Display an ist

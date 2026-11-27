@@ -37,6 +37,8 @@ struct Inputs {
   float pv_day = NAN, hoy_day = 0, import_day = NAN, export_day = NAN, home_day = NAN;
   float charge_day = NAN, discharge_day = NAN, rod_day = NAN, gas_day = NAN, water_day = NAN;
   float forecast_today = NAN, forecast_tomorrow = NAN;
+  // Temperaturen (°C)
+  float waepu_vl_temp = NAN, outdoor_temp = NAN, climate_eg_wc_ist = NAN, climate_dg_ist = NAN;
   std::string next_rising, next_setting;
   bool online = false;
 };
@@ -257,7 +259,7 @@ struct Particle {
 };
 
 struct UI {
-  lv_obj_t *page = nullptr, *page2 = nullptr;
+  lv_obj_t *page = nullptr, *page2 = nullptr, *page3 = nullptr;
   // Himmel
   lv_obj_t *sky = nullptr, *arc_full = nullptr, *arc_done = nullptr, *sun = nullptr, *moon = nullptr;
   lv_obj_t *rise_lbl = nullptr, *set_lbl = nullptr;
@@ -282,12 +284,16 @@ struct UI {
   lv_obj_t *shock = nullptr;
   float shock_t = -1;
   // Seitenpunkte, FPS
-  lv_obj_t *dots[2] = {nullptr, nullptr};
+  lv_obj_t *dots[3] = {nullptr, nullptr, nullptr};
   lv_obj_t *fps = nullptr;
   // Seite 2
   lv_obj_t *p2_sub, *p2_val[4], *p2_bars[96], *p2_now, *p2_now_lbl, *p2_soc_lbl;
   lv_obj_t *p2_pv_line, *p2_home_line, *p2_soc_line;
   std::array<lv_point_precise_t, 96> p2_pv_pts{}, p2_home_pts{}, p2_soc_pts{};
+  // Seite 3 (Temperatur)
+  lv_obj_t *p3_title, *p3_floor_btns[4], *p3_control_btns[4];
+  lv_obj_t *p3_boiler_line, *p3_waepu_line, *p3_outdoor_line, *p3_eg_wc_line, *p3_dg_line;
+  std::array<lv_point_precise_t, 144> p3_boiler_pts{}, p3_waepu_pts{}, p3_outdoor_pts{}, p3_eg_wc_pts{}, p3_dg_pts{};
 };
 inline UI ui;
 
@@ -339,6 +345,56 @@ inline bool hist_loaded = false;
 inline int hist_slot = -1;
 inline float acc_pv = 0, acc_home = 0;
 inline int acc_n = 0;
+
+// ---------------------------------------------------------------------------
+// Temperatur-Historie: alle 15 min ein Sample, speichert 36h (144 Samples)
+// ---------------------------------------------------------------------------
+struct TemperatureHistory {
+  uint32_t day = 0;
+  int8_t boiler[144];        // Boiler-Temperatur
+  int8_t waepu_vl[144];      // WÄRMEPUMPE VL
+  int8_t outdoor[144];       // Außentemperatur
+  int8_t eg_wc[144];         // EG WC ist
+  int8_t dg[144];            // DG ist
+  uint8_t valid[144];        // Gültig-Flag
+  uint8_t zoom = 0;          // 0=36h, 1=12h, 2=4h (für zukünftige Zoom-Funktion)
+};
+inline TemperatureHistory temp_hist{};
+inline esphome::ESPPreferenceObject temp_hist_pref;
+inline bool temp_hist_loaded = false;
+inline int temp_hist_slot = -1;
+
+inline void temp_hist_clear(uint32_t day) {
+  memset(&temp_hist, 0, sizeof temp_hist);
+  temp_hist.day = day;
+}
+
+inline void temp_hist_sample() {
+  if (!time_valid())
+    return;
+  uint32_t day = day_key();
+  if (!temp_hist_loaded) {
+    temp_hist_loaded = true;
+    temp_hist_pref = esphome::global_preferences->make_preference<TemperatureHistory>(0x544D5048UL);
+    if (!temp_hist_pref.load(&temp_hist) || temp_hist.day != day)
+      temp_hist_clear(day);
+  }
+  if (temp_hist.day != day) {
+    temp_hist_clear(day);
+    temp_hist_slot = -1;
+  }
+  int slot = (now_minutes() / 15) % 144;
+  if (temp_hist_slot >= 0 && slot != temp_hist_slot) {
+    temp_hist.boiler[temp_hist_slot] = (int8_t) std::clamp(nz(in.boiler_temp), -50.0f, 100.0f);
+    temp_hist.waepu_vl[temp_hist_slot] = (int8_t) std::clamp(nz(in.waepu_vl_temp), -50.0f, 100.0f);
+    temp_hist.outdoor[temp_hist_slot] = (int8_t) std::clamp(nz(in.outdoor_temp), -50.0f, 100.0f);
+    temp_hist.eg_wc[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_eg_wc_ist), -50.0f, 100.0f);
+    temp_hist.dg[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_dg_ist), -50.0f, 100.0f);
+    temp_hist.valid[temp_hist_slot] = 1;
+    temp_hist_pref.save(&temp_hist);
+  }
+  temp_hist_slot = slot;
+}
 
 inline uint32_t day_key() {
   if (demo_minutes >= 0)
@@ -597,6 +653,93 @@ inline lv_obj_t *line_obj(lv_obj_t *p, uint32_t col, int w, lv_opa_t opa = LV_OP
   return l;
 }
 
+// ---------------------------------------------------------------------------
+// Aufbau Seite 3: Temperaturdiagramm über 36h
+// ---------------------------------------------------------------------------
+constexpr int TX0 = 50, TX1 = 452, TY0 = 384, TY1 = 150;
+constexpr float T_MIN = -10.0f, T_MAX = 70.0f;  // Temperaturbereich für das Diagramm
+inline int temp_chart_x(int slot) { return TX0 + (int) lroundf((TX1 - TX0) * slot / 144.0f); }
+inline int temp_chart_y(float temp) { 
+  return TY0 - (int) lroundf((TY0 - TY1) * std::clamp((temp - T_MIN) / (T_MAX - T_MIN), 0.0f, 1.0f));
+}
+
+inline lv_obj_t *rounded_btn(lv_obj_t *parent, int x, int y, int w, int h, const char *text, uint32_t col) {
+  lv_obj_t *btn = lv_button_create(parent);
+  lv_obj_set_pos(btn, x, y);
+  lv_obj_set_size(btn, w, h);
+  lv_obj_set_style_bg_color(btn, hex(col), 0);
+  lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(btn, 8, 0);
+  lv_obj_set_style_border_width(btn, 1, 0);
+  lv_obj_set_style_border_color(btn, hex(MUTED), 0);
+  lv_obj_set_style_border_opa(btn, 100, 0);
+  
+  lv_obj_t *lbl = lv_label_create(btn);
+  lv_label_set_text(lbl, text);
+  lv_obj_set_style_text_color(lbl, hex(FG), 0);
+  lv_obj_set_style_text_font(lbl, font.f20b, 0);
+  lv_obj_center(lbl);
+  return btn;
+}
+
+inline void build_page3(lv_obj_t *p) {
+  label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, "Temperatur");
+  
+  // Oberer Bereich: 4 Floor-Buttons (2x2 Grid)
+  const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
+  for (int i = 0; i < 4; i++) {
+    int col = i % 2;
+    int row = i / 2;
+    int x = 22 + col * 118;
+    int y = 58 + row * 50;
+    ui.p3_floor_btns[i] = rounded_btn(p, x, y, 110, 44, floor_names[i], DISC);
+  }
+  
+  // Control-Buttons Reihe (zwischen Buttons und Diagramm)
+  ui.p3_control_btns[0] = rounded_btn(p, 22, 164, 50, 36, "-", FAINT);   // Zoom out
+  ui.p3_control_btns[1] = rounded_btn(p, 78, 164, 50, 36, "+", FAINT);   // Zoom in
+  ui.p3_control_btns[2] = rounded_btn(p, 134, 164, 50, 36, "⚙", FAINT);  // Settings
+  ui.p3_control_btns[3] = rounded_btn(p, 190, 164, 50, 36, "?", FAINT);  // Info
+  
+  // Raster und Achsen für Temperatur-Diagramm
+  for (int k = 0; k <= 4; k++) {
+    float temp = T_MIN + k * (T_MAX - T_MIN) / 4;
+    int y = temp_chart_y(temp);
+    lv_obj_t *g = box(p, TX0, y, TX1 - TX0, 1);
+    lv_obj_set_style_bg_color(g, hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_opa(g, 16, 0);
+    char buf[8];
+    snprintf(buf, sizeof buf, "%.0f°", temp);
+    label(p, font.f14, MUTED, TX0 - 8, y - 8, 30, LV_TEXT_ALIGN_RIGHT, buf);
+  }
+  label(p, font.f14, MUTED, TX0 - 8, TY1 - 26, 30, LV_TEXT_ALIGN_RIGHT, "°C");
+  
+  // X-Achse: Zeit-Labels für 36h
+  static const char *xlab[5] = {"0h", "9h", "18h", "27h", "36h"};
+  for (int h = 0; h <= 4; h++)
+    label(p, font.f14, MUTED, temp_chart_x((h * 144) / 4), TY0 + 8, 50, LV_TEXT_ALIGN_CENTER, xlab[h]);
+  
+  // Temperatur-Linien
+  const uint32_t colors[5] = {0xFF6A2B, 0x2EB8FF, 0x33D6FF, 0xFFB627, 0x2EE6A6};
+  const char *names[5] = {"Boiler", "WÄPU VL", "Außen", "EG WC", "DG"};
+  
+  ui.p3_boiler_line = line_obj(p, colors[0], 2);
+  ui.p3_waepu_line = line_obj(p, colors[1], 2);
+  ui.p3_outdoor_line = line_obj(p, colors[2], 2);
+  ui.p3_eg_wc_line = line_obj(p, colors[3], 2);
+  ui.p3_dg_line = line_obj(p, colors[4], 2);
+  
+  // Legende unten
+  int x = 50;
+  for (int i = 0; i < 5; i++) {
+    lv_obj_t *b = box(p, x, 431, 10, 2);
+    lv_obj_set_style_bg_color(b, hex(colors[i]), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    label(p, font.f12, MUTED, x + 14, 426, 60, LV_TEXT_ALIGN_LEFT, names[i]);
+    x += 72;
+  }
+}
+
 inline void build_page2(lv_obj_t *p) {
   label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, "Heute");
   ui.p2_sub = label(p, font.f14, MUTED, 458, 22, 260, LV_TEXT_ALIGN_RIGHT, "");  // f12→f14
@@ -707,10 +850,11 @@ inline void fps_update() {
 // ---------------------------------------------------------------------------
 // Aufbau gesamt
 // ---------------------------------------------------------------------------
-inline void build(lv_obj_t *page1, lv_obj_t *page2) {
+inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3) {
   ui.page = page1;
   ui.page2 = page2;
-  for (lv_obj_t *p : {page1, page2}) {
+  ui.page3 = page3;
+  for (lv_obj_t *p : {page1, page2, page3}) {
     lv_obj_set_style_bg_color(p, hex(BG), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_all(p, 0, 0);
@@ -725,7 +869,8 @@ inline void build(lv_obj_t *page1, lv_obj_t *page2) {
   build_banner(page1);
   build_burst(page1);
   build_page2(page2);
-  for (int i = 0; i < 2; i++) {
+  build_page3(page3);
+  for (int i = 0; i < 3; i++) {
     ui.dots[i] = box(lv_layer_top(), 0, 472, 4, 4);
     lv_obj_set_style_radius(ui.dots[i], 2, 0);
     lv_obj_set_style_bg_color(ui.dots[i], hex(0xFFFFFF), 0);
@@ -1225,12 +1370,34 @@ inline void update_page2() {
   set_pos(ui.p2_now_lbl, nx - 25, CY1 - 24);
 }
 
+inline void update_page3() {
+  int n = 0;
+  for (int i = 0; i < 144; i++) {
+    if (!temp_hist.valid[i])
+      continue;
+    float x = temp_chart_x(i);
+    ui.p3_boiler_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) temp_chart_y(temp_hist.boiler[i])};
+    ui.p3_waepu_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) temp_chart_y(temp_hist.waepu_vl[i])};
+    ui.p3_outdoor_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) temp_chart_y(temp_hist.outdoor[i])};
+    ui.p3_eg_wc_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) temp_chart_y(temp_hist.eg_wc[i])};
+    ui.p3_dg_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) temp_chart_y(temp_hist.dg[i])};
+    n++;
+  }
+  lv_line_set_points(ui.p3_boiler_line, ui.p3_boiler_pts.data(), n);
+  lv_line_set_points(ui.p3_waepu_line, ui.p3_waepu_pts.data(), n);
+  lv_line_set_points(ui.p3_outdoor_line, ui.p3_outdoor_pts.data(), n);
+  lv_line_set_points(ui.p3_eg_wc_line, ui.p3_eg_wc_pts.data(), n);
+  lv_line_set_points(ui.p3_dg_line, ui.p3_dg_pts.data(), n);
+}
+
 inline void update_dots() {
-  bool p2 = lv_screen_active() == ui.page2;
-  for (int i = 0; i < 2; i++) {
-    bool on = (i == 1) == p2;
+  lv_obj_t *active = lv_screen_active();
+  int active_page = (active == ui.page2) ? 1 : (active == ui.page3) ? 2 : 0;
+  
+  for (int i = 0; i < 3; i++) {
+    bool on = (i == active_page);
     int w = on ? 10 : 4;
-    int x = 233 + i * 12 - (on ? 3 : 0);
+    int x = 230 + i * 12 - (on ? 3 : 0);
     if (lv_obj_get_width(ui.dots[i]) != w || lv_obj_get_x(ui.dots[i]) != x) {
       lv_obj_set_size(ui.dots[i], w, 4);
       lv_obj_set_x(ui.dots[i], x);
@@ -1241,18 +1408,23 @@ inline void update_dots() {
 
 inline void slow_tick();
 
-// Nach einem Seitenwechsel (Tippen): Punkte und Seite 2 sofort aktualisieren
+// Nach einem Seitenwechsel (Tippen): Punkte und Seite 2/3 sofort aktualisieren
 inline void on_page_change() { slow_tick(); }
 
 inline void slow_tick() {
   char buf[48];
   hist_sample();
+  temp_hist_sample();
   fps_update();
   update_dots();
   // Langsame Glättung der Akku-Leistung für die Prognose (~2 min)
   shown.bat_slow += (nz(in.bat) - shown.bat_slow) * 0.02f;
   if (lv_screen_active() == ui.page2) {
     update_page2();
+    return;
+  }
+  if (lv_screen_active() == ui.page3) {
+    update_page3();
     return;
   }
 

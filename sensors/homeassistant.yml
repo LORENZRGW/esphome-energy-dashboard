@@ -1,8 +1,6 @@
 # Home Assistant Sensoren und Zeit
-#
 # Hier nur die entity_ids an die eigene Installation anpassen.
 # Welche Anzeige welcher Sensor füttert, steht in ui/bindings.yml.
-# 261121 kommentare zugefügt
 
 sensor:
   # Tageswerte (kWh bzw. m³, täglich zurückgesetzte Utility-Meter)
@@ -17,14 +15,13 @@ sensor:
     entity_id: sensor.system_solarbank_2_e1600_pro_sensor_solarbank_2_e1600_pro_energie_heute
     internal: true
 
-
   # Grid import (kWh)
   - platform: homeassistant
     id: grid_power
     entity_id: sensor.m631_total_in_heute_00
     internal: true
 
-  # Grid  feed-in today (kWh)
+  # Grid feed-in today (kWh)
   - platform: homeassistant
     id: grid_feed_in
     entity_id: sensor.m631_total_out_heute_00
@@ -42,104 +39,111 @@ sensor:
     entity_id: sensor.sh5_0rt_local_battery_level
     internal: true
 
-  # Battery charged / discharged today (kWh)
+  # Battery charged today (kWh)
   - platform: homeassistant
     id: battery_charge
     entity_id: sensor.sh5_0rt_local_daily_battery_charge
     internal: true
 
- 
-  # Battery charged / discharged today (kWh)
- - platform: homeassistant
+  # Battery discharged today (kWh)
+  - platform: homeassistant
     id: battery_discharge
     entity_id: sensor.sh5_0rt_local_daily_battery_discharge
     internal: true
 
-  # Gas / water today (m³) wird Stromverbrauch heizung
+  # Gas today (m³) - Stromverbrauch Heizung
   - platform: homeassistant
     id: gas_power
     entity_id: sensor.system_system_balkon_lorenz_warmepumpe_energie_heute
     internal: true
 
-  # Heating rod today (kWh) wird Stromverbrauch Wasser
+  # Water today (m³) - Stromverbrauch Wasser
   - platform: homeassistant
     id: water_power
     entity_id: sensor.wasser_tagesverbrauch
     internal: true
 
-  # 
+  # Heating rod daily energy (kWh)
   - platform: homeassistant
     id: heating_rod_daily_energy
     entity_id: sensor.ac_elwa_2_energy_consumption_daily
     internal: true
 
-  # PV-Prognose (kWh), z. B. Forecast.Solar
+  # PV forecast today (kWh)
   - platform: homeassistant
     id: pv_forecast_today
     entity_id: sensor.energy_production_today_remaining
     internal: true
 
-  # 
+  # PV forecast tomorrow (kWh)
   - platform: homeassistant
     id: pv_forecast_tomorrow
     entity_id: sensor.energy_production_tomorrow
     internal: true
 
-  # Warmwasser-Temperatur (°C) für den Heizstab-Knoten
+  # Warmwasser-Temperatur (°C)
   - platform: homeassistant
     id: boiler_temperature
     entity_id: sensor.lohome_domestic_hot_water_0_tank_temperature
-    #entity_id: ebusd_ctlv3_hwcstoragetemp
     internal: true
 
-  # Waermepumpe-VL Temperatur außen-inneneinheit (°C) 
+  # Waermepumpe-VL Temperatur (°C)
   - platform: homeassistant
     id: waepu_vl_temperature
-    entity_id: 	lohome_circuit_0_current_flow_temperature
-    # entity_id: sensor.ebusd_ctlv3_hc1flowtempsensor.ebusd_ctlv3_hc1flowtemp
+    entity_id: sensor.lohome_circuit_0_current_flow_temperature
     internal: true
 
-  # aussen Temperatur (°C) 
+  # Außen Temperatur (°C)
   - platform: homeassistant
     id: outdoor_temperature
     entity_id: sensor.lohome_outdoor_temperature
     internal: true
 
+  # EG WC Temperatur (°C)
+  - platform: homeassistant
+    id: climate_eg_wc_ist
+    entity_id: sensor.lohome_room_climate_0_target_temperature
+    internal: true
 
+  # DG Temperatur (°C)
+  - platform: homeassistant
+    id: climate_beratung_dg_ist
+    entity_id: sensor.lohome_room_climate_1_target_temperature
+    internal: true
 
   # Aktuelle Leistungswerte (W) - steuern die Fluss-Animationen
+  
+  # Home Verbrauch (W)
   - platform: homeassistant
     id: current_home_consumption
     entity_id: sensor.sh5_0rt_local_load_power
     internal: true
 
-  # 
+  # Grid Leistung (W)
   - platform: homeassistant
     id: current_grid_power
-    # Positiv = Netzbezug, negativ = Einspeisung
     entity_id: sensor.smart_meter_netzbezug
     internal: true
 
-  # 
+  # Solar Leistung (W)
   - platform: homeassistant
     id: current_solar_power
     entity_id: sensor.sh5_0rt_local_total_dc_power
     internal: true
 
-  # 
+  # Heating rod Leistung (W)
   - platform: homeassistant
     id: current_heating_rod_power
     entity_id: sensor.ac_elwa_2_power_elwa_2
     internal: true
 
-  # 
+  # Battery Leistung (W)
   - platform: homeassistant
     id: current_battery_power
-    # Positiv = Entladen, negativ = Laden
     entity_id: sensor.sh5_0rt_local_battery_power
     internal: true
 
-# Sonnenauf- und -untergang für den Sonnenbogen
+# Sonnenauf- und -untergang
 text_sensor:
   - platform: homeassistant
     id: sun_next_rising
@@ -147,7 +151,6 @@ text_sensor:
     attribute: next_rising
     internal: true
 
-  # 
   - platform: homeassistant
     id: sun_next_setting
     entity_id: sun.sun
@@ -158,59 +161,3 @@ text_sensor:
 time:
   - platform: homeassistant
     id: ha_time
-    
- 
-   # Raumtemperaturen EG
-  - platform: homeassistant
-    id: climate_eg_wohnen_ist
-    entity_id: climate.eg_wohnen_hm_eg_wohnen
-    attribute: current_temperature
-    internal: true
-    
-  - platform: homeassistant
-    id: climate_eg_wohnen_soll
-    entity_id: climate.eg_wohnen_hm_eg_wohnen
-    attribute: temperature
-    internal: true
-    
-
-   # Raumtemperaturen EG
-  - platform: homeassistant
-    id: climate_eg_wc_ist
-    entity_id: climate.wc_eg_hm_wc_eg
-    attribute: current_temperature
-    internal: true
-    
-  - platform: homeassistant
-    id: climate_eg_wc_soll
-    entity_id: climate.wc_eg_hm_wc_eg
-    attribute: temperature
-    internal: true
-
-   # Raumtemperaturen OG
-  - platform: homeassistant
-    id: climate_og_bad_ist
-    entity_id: climate.bad_og_hm_bad_og
-    attribute: current_temperature
-    internal: true
-    
-  - platform: homeassistant
-    id: climate_og_bad_soll
-    entity_id: climate.bad_og_hm_bad_og
-    attribute: temperature
-    internal: true
-    
-
-   # Raumtemperaturen DG
-  - platform: homeassistant
-    id: climate_beratung_dg_ist
-    entity_id: climate.beratung_dg_hm_beratung_dg
-    attribute: current_temperature
-    internal: true
-    
-  - platform: homeassistant
-    id: climate_beratung_dg_soll
-    entity_id: climate.beratung_dg_hm_beratung_dg
-    attribute: temperature
-    internal: true
-    
