@@ -2,10 +2,11 @@
 #
 # Hier nur die entity_ids an die eigene Installation anpassen.
 # Welche Anzeige welcher Sensor füttert, steht in ui/bindings.yml.
-# 261121 kommentare zugefügt
 
 sensor:
-  # Tageswerte (kWh bzw. m³, täglich zurückgesetzte Utility-Meter)
+  # =====================================================================
+  # TAGESWERTE (kWh bzw. m³, täglich zurückgesetzte Utility-Meter)
+  # =====================================================================
   - platform: homeassistant
     id: solar_power
     entity_id: sensor.sh5_0rt_local_sh5_total_dc_energie
@@ -17,14 +18,13 @@ sensor:
     entity_id: sensor.system_solarbank_2_e1600_pro_sensor_solarbank_2_e1600_pro_energie_heute
     internal: true
 
-
   # Grid import (kWh)
   - platform: homeassistant
     id: grid_power
     entity_id: sensor.m631_total_in_heute_00
     internal: true
 
-  # Grid  feed-in today (kWh)
+  # Grid feed-in today (kWh)
   - platform: homeassistant
     id: grid_feed_in
     entity_id: sensor.m631_total_out_heute_00
@@ -84,6 +84,9 @@ sensor:
     entity_id: sensor.energy_production_tomorrow
     internal: true
 
+  # =====================================================================
+  # SYSTEM-TEMPERATUREN (°C)
+  # =====================================================================
   # Warmwasser-Temperatur (°C) für den Heizstab-Knoten
   - platform: homeassistant
     id: boiler_temperature
@@ -102,74 +105,92 @@ sensor:
     entity_id: sensor.lohome_outdoor_temperature
     internal: true
 
-  # EG WC Temperatur (°C)
-  - platform: homeassistant
-    id: climate_eg_wc_ist
-    entity_id: sensor.lohome_room_climate_0_target_temperature
-    internal: true
-
-  # DG Temperatur (°C)
-  - platform: homeassistant
-    id: climate_beratung_dg_ist
-    entity_id: sensor.lohome_room_climate_1_target_temperature
-    internal: true
-
-
-
-  # Aktuelle Leistungswerte (W) - steuern die Fluss-Animationen
+  # =====================================================================
+  # AKTUELLE LEISTUNGSWERTE (W) - steuern die Fluss-Animationen
+  # =====================================================================
   - platform: homeassistant
     id: current_home_consumption
     entity_id: sensor.sh5_0rt_local_load_power
     internal: true
 
-  # 
   - platform: homeassistant
     id: current_grid_power
     # Positiv = Netzbezug, negativ = Einspeisung
     entity_id: sensor.smart_meter_netzbezug
     internal: true
 
-  # 
   - platform: homeassistant
     id: current_solar_power
     entity_id: sensor.sh5_0rt_local_total_dc_power
     internal: true
 
-  # 
   - platform: homeassistant
     id: current_heating_rod_power
     entity_id: sensor.ac_elwa_2_power_elwa_2
     internal: true
 
-  # 
   - platform: homeassistant
     id: current_battery_power
     # Positiv = Entladen, negativ = Laden
     entity_id: sensor.sh5_0rt_local_battery_power
     internal: true
 
-# Sonnenauf- und -untergang für den Sonnenbogen
-text_sensor:
+  # =====================================================================
+  # RAUMTEMPERATUREN (IST und SOLL) - Für das Temperatur-Diagramm
+  # =====================================================================
+  # UG - Badezimmer
   - platform: homeassistant
-    id: sun_next_rising
-    entity_id: sun.sun
-    attribute: next_rising
+    id: climate_ug_bad_ist
+    entity_id: climate.bad_ug_hm_bad_ug
+    attribute: current_temperature
     internal: true
-
-  # 
-  - platform: homeassistant
-    id: sun_next_setting
-    entity_id: sun.sun
-    attribute: next_setting
-    internal: true
-
-# Zeit von Home Assistant
-time:
-  - platform: homeassistant
-    id: ha_time
     
- 
-   # Raumtemperaturen EG
+  - platform: homeassistant
+    id: climate_ug_bad_soll
+    entity_id: climate.bad_ug_hm_bad_ug
+    attribute: temperature
+    internal: true
+    
+  # UG - Basteln
+  - platform: homeassistant
+    id: climate_ug_basteln_ist
+    entity_id: climate.basteln_ug_hm_basteln_ug
+    attribute: current_temperature
+    internal: true
+    
+  - platform: homeassistant
+    id: climate_ug_basteln_soll
+    entity_id: climate.basteln_ug_hm_basteln_ug
+    attribute: temperature
+    internal: true
+    
+  # UG - Gäste
+  - platform: homeassistant
+    id: climate_ug_gaste_ist
+    entity_id: climate.gaste_ug_hm_gaste_ug
+    attribute: current_temperature
+    internal: true
+    
+  - platform: homeassistant
+    id: climate_ug_gaste_soll
+    entity_id: climate.gaste_ug_hm_gaste_ug
+    attribute: temperature
+    internal: true
+    
+  # UG - Schlafen
+  - platform: homeassistant
+    id: climate_ug_schlafen_ist
+    entity_id: climate.ug_schlafen_hm_ug_schlafen
+    attribute: current_temperature
+    internal: true
+    
+  - platform: homeassistant
+    id: climate_ug_schlafen_soll
+    entity_id: climate.ug_schlafen_hm_ug_schlafen
+    attribute: temperature
+    internal: true
+
+  # EG - Wohnen
   - platform: homeassistant
     id: climate_eg_wohnen_ist
     entity_id: climate.eg_wohnen_hm_eg_wohnen
@@ -182,8 +203,7 @@ time:
     attribute: temperature
     internal: true
     
-
-   # Raumtemperaturen EG
+  # EG - WC
   - platform: homeassistant
     id: climate_eg_wc_ist
     entity_id: climate.wc_eg_hm_wc_eg
@@ -196,7 +216,20 @@ time:
     attribute: temperature
     internal: true
 
-   # Raumtemperaturen OG
+  # OG - Ankleide
+  - platform: homeassistant
+    id: climate_og_ankleide_ist
+    entity_id: climate.ankleide_og_hm_ankleide_og
+    attribute: current_temperature
+    internal: true
+    
+  - platform: homeassistant
+    id: climate_og_ankleide_soll
+    entity_id: climate.ankleide_og_hm_ankleide_og
+    attribute: temperature
+    internal: true
+
+  # OG - Bad
   - platform: homeassistant
     id: climate_og_bad_ist
     entity_id: climate.bad_og_hm_bad_og
@@ -209,17 +242,60 @@ time:
     attribute: temperature
     internal: true
     
-
-   # Raumtemperaturen DG
+  # OG - Büro
   - platform: homeassistant
-    id: climate_beratung_dg_ist
+    id: climate_og_buro_ist
+    entity_id: climate.buro_og_hm_buro_og
+    attribute: current_temperature
+    internal: true
+    
+  - platform: homeassistant
+    id: climate_og_buro_soll
+    entity_id: climate.buro_og_hm_buro_og
+    attribute: temperature
+    internal: true
+    
+  # OG - Schlafen
+  - platform: homeassistant
+    id: climate_og_schlafen_ist
+    entity_id: climate.schlaf_og_hm_schlaf_og
+    attribute: current_temperature
+    internal: true
+    
+  - platform: homeassistant
+    id: climate_og_schlafen_soll
+    entity_id: climate.schlaf_og_hm_schlaf_og
+    attribute: temperature
+    internal: true
+
+  # DG - Beratung
+  - platform: homeassistant
+    id: climate_dg_beratung_ist
     entity_id: climate.beratung_dg_hm_beratung_dg
     attribute: current_temperature
     internal: true
     
   - platform: homeassistant
-    id: climate_beratung_dg_soll
+    id: climate_dg_beratung_soll
     entity_id: climate.beratung_dg_hm_beratung_dg
     attribute: temperature
     internal: true
-    
+
+# Sonnenauf- und -untergang für den Sonnenbogen
+text_sensor:
+  - platform: homeassistant
+    id: sun_next_rising
+    entity_id: sun.sun
+    attribute: next_rising
+    internal: true
+
+  - platform: homeassistant
+    id: sun_next_setting
+    entity_id: sun.sun
+    attribute: next_setting
+    internal: true
+
+# Zeit von Home Assistant
+time:
+  - platform: homeassistant
+    id: ha_time
