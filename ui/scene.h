@@ -841,26 +841,10 @@ inline void build_page3(lv_obj_t *p) {
     int y = 58;
     ui.p3_floor_btns[i] = rounded_btn(p, x, y, 94, 94, floor_names[i], DISC);
     
-    // Click-Handler für jeden Floor-Button
-    int floor_idx = i;  // Capture the floor index
+    // Click-Handler für jeden Floor-Button - mehrere Event-Typen versuchen
     lv_obj_add_event_cb(ui.p3_floor_btns[i], [](lv_event_t *e) {
       lv_event_code_t code = lv_event_get_code(e);
-      if (code == LV_EVENT_CLICKED || code == LV_EVENT_SHORT_CLICKED) {
-        lv_obj_t *btn = (lv_obj_t*)lv_event_get_target(e);
-        // Finde welcher Button geklickt wurde (0=UG, 1=EG, 2=OG, 3=DG)
-        for (int j = 0; j < 4; j++) {
-          if (btn == dash::ui.p3_floor_btns[j]) {
-            dash::show_floor_popup(j);
-            break;
-          }
-        }
-      }
-    }, LV_EVENT_CLICKED, nullptr);
-    
-    // Fallback für SHORT_CLICKED
-    lv_obj_add_event_cb(ui.p3_floor_btns[i], [](lv_event_t *e) {
-      lv_event_code_t code = lv_event_get_code(e);
-      if (code == LV_EVENT_SHORT_CLICKED) {
+      if (code == LV_EVENT_RELEASED) {
         lv_obj_t *btn = (lv_obj_t*)lv_event_get_target(e);
         for (int j = 0; j < 4; j++) {
           if (btn == dash::ui.p3_floor_btns[j]) {
@@ -869,7 +853,7 @@ inline void build_page3(lv_obj_t *p) {
           }
         }
       }
-    }, LV_EVENT_SHORT_CLICKED, nullptr);
+    }, LV_EVENT_RELEASED, nullptr);
   }
   
   // Control-Buttons Reihe (unter den Floor-Buttons)
