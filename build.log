@@ -1,0 +1,19 @@
+nohup: Eingabe wird ignoriert
+INFO ESPHome 2026.9.1
+INFO Reading configuration main.yml...
+WARNING GPIO19 is used by the USB-Serial-JTAG interface. Using this pin as GPIO will conflict with USB-Serial-JTAG.
+WARNING GPIO20 is used by the USB-Serial-JTAG interface. Using this pin as GPIO will conflict with USB-Serial-JTAG.
+WARNING GPIO20 is used by the USB-Serial-JTAG interface. Using this pin as GPIO will conflict with USB-Serial-JTAG.
+INFO Generating C++ source...
+INFO Setting CONFIG_LWIP_MAX_SOCKETS to 12 (TCP=6 [api=3, captive_portal=3], UDP=3 [captive_portal=1, mdns=2], TCP_LISTEN=3 [api=1, ota=1, web_server_base=1])
+INFO Detected timezone 'Europe/Vienna'
+INFO LVGL will use software rotation
+INFO Compiling app... Build path: /home/belox/VSCode_Projekte/esphome-energy-dashboard/.esphome/build/energy-dashboard
+INFO Build configuration is up to date
+INFO Checking ESP-IDF 5.5.5 framework ...
+INFO Checking ESP-IDF 5.5.5 framework installation ...
+INFO Checking ESP-IDF 5.5.5 Python environment ...
+Executing action: all (aliases: build)
+Running ninja in directory /home/belox/VSCode_Projekte/esphome-energy-dashboard/.esphome/build/energy-dashboard/build
+Executing "ninja all"...
+ninja: warning: premature end of file; recovering
