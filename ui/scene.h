@@ -691,17 +691,15 @@ inline lv_obj_t *rounded_btn(lv_obj_t *parent, int x, int y, int w, int h, const
 inline void build_page3(lv_obj_t *p) {
   label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, "Temperatur");
   
-  // Oberer Bereich: 4 Floor-Buttons (2x2 Grid)
+  // Oberer Bereich: 4 Floor-Buttons (4×1 Grid) - quadratisch
   const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
   for (int i = 0; i < 4; i++) {
-    int col = i % 2;
-    int row = i / 2;
-    int x = 22 + col * 118;
-    int y = 58 + row * 50;
-    ui.p3_floor_btns[i] = rounded_btn(p, x, y, 110, 44, floor_names[i], DISC);
+    int x = 22 + i * 106;  // 22, 128, 234, 340
+    int y = 58;
+    ui.p3_floor_btns[i] = rounded_btn(p, x, y, 94, 94, floor_names[i], DISC);
   }
   
-  // Control-Buttons Reihe (zwischen Buttons und Diagramm)
+  // Control-Buttons Reihe (unter den Floor-Buttons)
   ui.p3_control_btns[0] = rounded_btn(p, 22, 164, 50, 36, "-", FAINT);   // Zoom out
   ui.p3_control_btns[1] = rounded_btn(p, 78, 164, 50, 36, "+", FAINT);   // Zoom in
   ui.p3_control_btns[2] = rounded_btn(p, 134, 164, 50, 36, "⚙", FAINT);  // Settings
