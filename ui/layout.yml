@@ -93,57 +93,115 @@ lvgl:
   # Touch-Handler für Seitennavigation und Floor-Button-Interaktion
   on_screen_load:
     - lambda: |-
+        // Handler für Touch-Presse (Release)
         lv_obj_add_event_cb(lv_screen_active(), [](lv_event_t *e) {
-          if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
-            lv_obj_t *active = lv_screen_active();
-            
-            // Hole Tastatur/Touch-Position
-            lv_indev_t *indev = lv_indev_get_act();
-            lv_point_t pos = {};
-            if (indev) {
-              lv_indev_get_point(indev, &pos);
+          lv_event_code_t code = lv_event_get_code(e);
+          
+          // Versuche mehrere Events zu unterstützen
+          if (code != LV_EVENT_SHORT_CLICKED && code != LV_EVENT_CLICKED) {
+            return;
+          }
+          
+          lv_obj_t *active = lv_screen_active();
+          
+          // Hole die Touch-Position vom aktuellen Input-Device
+          lv_indev_t *indev = lv_indev_get_act();
+          if (!indev) {
+            indev = lv_indev_get_next(nullptr);  // Fallback: erstes Input-Device
+          }
+          
+          lv_point_t pos = {0, 0};
+          if (indev) {
+            lv_indev_get_point(indev, &pos);
+          }
+          int x = pos.x;
+          int y = pos.y;
+          
+          // Wenn Popup aktiv: nur Zurück-Button behandeln
+          if (dash::ui.popup_active_floor >= 0) {
+            if (y >= 320 && y <= 360) {  // Zurück-Button Bereich
+              dash::close_floor_popup();
             }
-            int x = pos.x;
-            int y = pos.y;
-            
-            // Wenn Popup aktiv: nur Zurück-Button behandeln
-            if (dash::ui.popup_active_floor >= 0) {
-              if (y >= 320 && y <= 360) {  // Zurück-Button Bereich
-                dash::close_floor_popup();
-              }
-              return;
-            }
-            
-            // Temperatur-Screen spezial: Floor-Buttons und normales Seitenwechsel
-            if (active == id(page_temperature).obj) {
-              // Prüfe Floor-Buttons: 4×1 Grid bei y: 58-152
-              if (y >= 58 && y <= 152) {
-                // Floor-Button Bereiche: x: 22-116, 128-222, 234-328, 340-434
-                int floor = -1;
-                if (x >= 22 && x <= 116) floor = 0;         // UG
-                else if (x >= 128 && x <= 222) floor = 1;   // EG
-                else if (x >= 234 && x <= 328) floor = 2;   // OG
-                else if (x >= 340 && x <= 434) floor = 3;   // DG
-                
-                if (floor >= 0) {
-                  dash::show_floor_popup(floor);
-                  return;
-                }
-              }
+            return;
+          }
+          
+          // Temperatur-Screen spezial: Floor-Buttons und normales Seitenwechsel
+          if (active == id(page_temperature).obj) {
+            // Prüfe Floor-Buttons: 4×1 Grid bei y: 58-152
+            if (y >= 58 && y <= 152) {
+              // Floor-Button Bereiche: x: 22-116, 128-222, 234-328, 340-434
+              int floor = -1;
+              if (x >= 22 && x <= 116) floor = 0;         // UG
+              else if (x >= 128 && x <= 222) floor = 1;   // EG
+              else if (x >= 234 && x <= 328) floor = 2;   // OG
+              else if (x >= 340 && x <= 434) floor = 3;   // DG
               
-              // Unteres Drittel (y > 320): nächste Seite
-              if (y > 320) {
-                lv_screen_load(id(page_dashboard).obj);
-                dash::on_page_change();
+              if (floor >= 0) {
+                dash::show_floor_popup(floor);
                 return;
               }
-            } else if (active == id(page_dashboard).obj) {
-              lv_screen_load(id(page_today).obj);
-            } else if (active == id(page_today).obj) {
-              lv_screen_load(id(page_temperature).obj);
             }
-            dash::on_page_change();
+            
+            // Unteres Drittel (y > 320): nächste Seite
+            if (y > 320) {
+              lv_screen_load(id(page_dashboard).obj);
+              dash::on_page_change();
+              return;
+            }
+          } else if (active == id(page_dashboard).obj) {
+            lv_screen_load(id(page_today).obj);
+          } else if (active == id(page_today).obj) {
+            lv_screen_load(id(page_temperature).obj);
           }
+          dash::on_page_change();
+        }, LV_EVENT_SHORT_CLICKED, nullptr);
+        
+        // Zusätzlicher Fallback-Handler auf CLICKED Event
+        lv_obj_add_event_cb(lv_screen_active(), [](lv_event_t *e) {
+          if (lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+          
+          lv_obj_t *active = lv_screen_active();
+          lv_indev_t *indev = lv_indev_get_act();
+          if (!indev) indev = lv_indev_get_next(nullptr);
+          
+          lv_point_t pos = {0, 0};
+          if (indev) lv_indev_get_point(indev, &pos);
+          int x = pos.x;
+          int y = pos.y;
+          
+          // Wenn Popup aktiv: nur Zurück-Button behandeln
+          if (dash::ui.popup_active_floor >= 0) {
+            if (y >= 320 && y <= 360) {
+              dash::close_floor_popup();
+            }
+            return;
+          }
+          
+          if (active == id(page_temperature).obj) {
+            if (y >= 58 && y <= 152) {
+              int floor = -1;
+              if (x >= 22 && x <= 116) floor = 0;
+              else if (x >= 128 && x <= 222) floor = 1;
+              else if (x >= 234 && x <= 328) floor = 2;
+              else if (x >= 340 && x <= 434) floor = 3;
+              
+              if (floor >= 0) {
+                dash::show_floor_popup(floor);
+                return;
+              }
+            }
+            
+            if (y > 320) {
+              lv_screen_load(id(page_dashboard).obj);
+              dash::on_page_change();
+              return;
+            }
+          } else if (active == id(page_dashboard).obj) {
+            lv_screen_load(id(page_today).obj);
+          } else if (active == id(page_today).obj) {
+            lv_screen_load(id(page_temperature).obj);
+          }
+          dash::on_page_change();
         }, LV_EVENT_CLICKED, nullptr);
 
 esphome:
