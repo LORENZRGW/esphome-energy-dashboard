@@ -85,7 +85,7 @@ lvgl:
         - line: { hidden: true, points: ["0, 0", "1, 1"] }
 
   # Nach der letzten Seite wieder bei der ersten beginnen
-  page_wrap: true
+  # page_wrap: true  # DEAKTIVIERT - verwenden wir manuelle Navigation über Touch-Handler
 
   on_ready:
     - lvgl.page.show: page_dashboard

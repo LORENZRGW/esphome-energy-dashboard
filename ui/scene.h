@@ -1045,6 +1045,7 @@ inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3) {
   build_burst(page1);
   build_page2(page2);
   build_page3(page3);
+  
   for (int i = 0; i < 3; i++) {
     ui.dots[i] = box(lv_layer_top(), 0, 472, 4, 4);
     lv_obj_set_style_radius(ui.dots[i], 2, 0);
