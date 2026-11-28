@@ -1491,7 +1491,7 @@ inline void step_battery(float dt) {
 }
 
 inline void step_boiler(float dt) {
-  bool heating = shown.rod > cfg.threshold && in.online;
+  bool heating = shown.rod > 200 && in.online;  // WP: > 200 W zum Aktivieren
   static float sp[4] = {0.1f, 0.4f, 0.65f, 0.9f};
   static const int sx[4] = {-10, -3, 5, 11};
   for (int i = 0; i < 4; i++) {
@@ -1575,7 +1575,7 @@ inline void tick() {
   shown.grid += ((on ? nz(in.grid) : 0) - shown.grid) * k;
   shown.bat += ((on ? nz(in.bat) : 0) - shown.bat) * k;
   shown.home += ((on ? nz(in.home) : 0) - shown.home) * k;
-  shown.rod += ((on ? nz(in.rod) : 0) - shown.rod) * k;
+  shown.rod += ((on ? nz(in.import_grid_kwh) : 0) - shown.rod) * k;  // WP: Netzbezug-Leistung in W
   shown.soc += (nz(in.soc) - shown.soc) * k;
 
   // Akku voll -> einmal feiern
