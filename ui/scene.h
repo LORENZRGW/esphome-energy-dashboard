@@ -233,6 +233,25 @@ inline void arc_span(lv_obj_t *a, int start, int end) {
     lv_arc_set_angles(a, start, end);
 }
 
+// Create a 270° Gauge Arc (from 7:30 to 4:30, bottom-left to bottom-right)
+inline lv_obj_t *create_gauge_arc(lv_obj_t *parent, int cx, int cy, int r, int width, uint32_t col, lv_opa_t opa) {
+  lv_obj_t *a = lv_arc_create(parent);
+  lv_obj_remove_style_all(a);
+  lv_obj_set_pos(a, cx - r, cy - r);
+  lv_obj_set_size(a, 2 * r, 2 * r);
+  lv_obj_remove_flag(a, LV_OBJ_FLAG_CLICKABLE);
+  lv_arc_set_rotation(a, 225);  // Rotation: 225° = Start bei 7:30 Uhr
+  lv_arc_set_bg_angles(a, 0, 270);  // Skala: 270° (nicht volle 360°)
+  lv_arc_set_angles(a, 0, 0);
+  lv_obj_set_style_arc_width(a, width, LV_PART_MAIN);
+  lv_obj_set_style_arc_opa(a, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_arc_width(a, width, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_color(a, hex(col), LV_PART_INDICATOR);
+  lv_obj_set_style_arc_opa(a, opa, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_rounded(a, false, LV_PART_INDICATOR);
+  return a;
+}
+
 // ---------------------------------------------------------------------------
 // Leitungen und Kometen
 // ---------------------------------------------------------------------------
@@ -1060,13 +1079,13 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     else if (ist_temp > 22.0f)
       gauge_color = 0xFFA500;  // Orange - zu warm
     
-    // Hintergrund-Arc (volle Skala 0-360°, grau)
-    lv_obj_t *bg_arc = arc(p, gauge_cx, gauge_cy, gauge_r, 4, FAINT, LV_OPA_30);
+    // Hintergrund-Arc (volle Skala 15-25°C, grau, 270°)
+    lv_obj_t *bg_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r, 4, FAINT, LV_OPA_30);
     
-    // Gauge-Arc mit Temperaturwert (von 15 bis 25°C mapped auf 0-360°)
+    // Gauge-Arc mit Temperaturwert (von 15 bis 25°C mapped auf 0-270°)
     int arc_start = 0;
-    int arc_end = (int) std::clamp((ist_temp - 15.0f) / 10.0f * 360.0f, 0.0f, 360.0f);
-    lv_obj_t *gauge_arc = arc(p, gauge_cx, gauge_cy, gauge_r, 6, gauge_color, LV_OPA_COVER);
+    int arc_end = (int) std::clamp((ist_temp - 15.0f) / 10.0f * 270.0f, 0.0f, 270.0f);
+    lv_obj_t *gauge_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r, 6, gauge_color, LV_OPA_COVER);
     arc_span(gauge_arc, arc_start, arc_end);
     
     // Speichern für spätere Updates
@@ -1079,9 +1098,9 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     
     label(p, font.f10b, MUTED, gauge_cx, card_y + 52, 50, LV_TEXT_ALIGN_CENTER, "°C");
     
-    // Skala-Labels
-    label(p, font.f10b, MUTED, gauge_cx - gauge_r - 5, card_y + 38, 20, LV_TEXT_ALIGN_RIGHT, "15");
-    label(p, font.f10b, MUTED, gauge_cx + gauge_r + 5, card_y + 38, 20, LV_TEXT_ALIGN_LEFT, "25");
+    // Skala-Labels: "15" links unten, "25" rechts unten
+    label(p, font.f10b, MUTED, gauge_cx - gauge_r - 8, card_y + 50, 20, LV_TEXT_ALIGN_RIGHT, "15");
+    label(p, font.f10b, MUTED, gauge_cx + gauge_r + 8, card_y + 50, 20, LV_TEXT_ALIGN_LEFT, "25");
     
     // === MITTE: Raum-Name und SOLL-Temperatur ===
     int mid_x = 150;
@@ -1888,9 +1907,9 @@ inline void update_floor_screens() {
       
       lv_obj_set_style_arc_color(gauge_arc, hex(gauge_color), LV_PART_INDICATOR);
       
-      // Gauge-Arc-Winkel: (ist_temp - 15) / 10 * 360 Grad
+      // Gauge-Arc-Winkel: (ist_temp - 15) / 10 * 270 Grad (nicht 360)
       int arc_start = 0;
-      int arc_end = (int) std::clamp((ist_temp - 15.0f) / 10.0f * 360.0f, 0.0f, 360.0f);
+      int arc_end = (int) std::clamp((ist_temp - 15.0f) / 10.0f * 270.0f, 0.0f, 270.0f);
       arc_span(gauge_arc, arc_start, arc_end);
     }
   }
