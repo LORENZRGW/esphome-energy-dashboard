@@ -11,6 +11,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <vector>
 #include <lvgl.h>
@@ -25,6 +26,46 @@ namespace dash {
 
 using dashboard::fmt_power;
 using dashboard::nz;
+
+// Globale Daten für Event-Handler (keine Lambdas mit captures möglich)
+static int g_floor_button_index = -1;
+lv_obj_t *g_page_floor_ug_obj = nullptr;
+lv_obj_t *g_page_floor_eg_obj = nullptr;
+lv_obj_t *g_page_floor_og_obj = nullptr;
+lv_obj_t *g_page_floor_dg_obj = nullptr;
+lv_obj_t *g_page_temperature_obj = nullptr;
+
+// Event Handler für Floor-Buttons (braucht globale Daten, da LVGL keine Lambdas mit captures akzeptiert)
+static void floor_btn_event_handler(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    return;
+  }
+  
+  // user_data enthält den Floor-Index (0=UG, 1=EG, 2=OG, 3=DG)
+  int floor = (intptr_t) lv_event_get_user_data(e);
+  
+  lv_obj_t *floor_pages[4] = {
+    g_page_floor_ug_obj,
+    g_page_floor_eg_obj,
+    g_page_floor_og_obj,
+    g_page_floor_dg_obj
+  };
+  
+  if (floor >= 0 && floor < 4 && floor_pages[floor]) {
+    lv_screen_load(floor_pages[floor]);
+  }
+}
+
+// Event Handler für Back-Button (zurück zur Temperature-Seite)
+static void back_btn_event_handler(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    return;
+  }
+  
+  if (g_page_temperature_obj) {
+    lv_screen_load(g_page_temperature_obj);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Eingänge: werden von ui/bindings.yml gesetzt
@@ -841,19 +882,9 @@ inline void build_page3(lv_obj_t *p) {
     int y = 58;
     ui.p3_floor_btns[i] = rounded_btn(p, x, y, 94, 94, floor_names[i], DISC);
     
-    // Click-Handler für jeden Floor-Button - mehrere Event-Typen versuchen
-    lv_obj_add_event_cb(ui.p3_floor_btns[i], [](lv_event_t *e) {
-      lv_event_code_t code = lv_event_get_code(e);
-      if (code == LV_EVENT_RELEASED) {
-        lv_obj_t *btn = (lv_obj_t*)lv_event_get_target(e);
-        for (int j = 0; j < 4; j++) {
-          if (btn == dash::ui.p3_floor_btns[j]) {
-            dash::show_floor_popup(j);
-            break;
-          }
-        }
-      }
-    }, LV_EVENT_RELEASED, nullptr);
+    // Click-Handler für jeden Floor-Button - zu Floor-Screens navigieren
+    // user_data = Floor-Index (0=UG, 1=EG, 2=OG, 3=DG)
+    lv_obj_add_event_cb(ui.p3_floor_btns[i], floor_btn_event_handler, LV_EVENT_RELEASED, (void*)(intptr_t)i);
   }
   
   // Control-Buttons Reihe (unter den Floor-Buttons)
@@ -912,6 +943,84 @@ inline void build_page3(lv_obj_t *p) {
     // Breite reduziert: 90 → 70, um kompakt zu bleiben
     ui.p3_legend_labels[i] = label(p, font.f12, MUTED, x + 14, 450, 70, LV_TEXT_ALIGN_LEFT, names[i]);
     x += 78;
+  }
+}
+
+// Floor-Screens: Raumlisten für UG, EG, OG, DG
+inline void build_floor_screen(lv_obj_t *p, int floor) {
+  const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
+  int room_counts[4] = {4, 2, 4, 1};
+  
+  // Floor-Name als Titel
+  label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, floor_names[floor]);
+  
+  // Back-Button oben rechts
+  lv_obj_t *back_btn = rounded_btn(p, 410, 14, 50, 36, "← Zurück", FAINT);
+  
+  // Back-Button Handler - zurück zu Seite 3 (Temperature)
+  lv_obj_add_event_cb(back_btn, back_btn_event_handler, LV_EVENT_RELEASED, nullptr);
+  
+  // Tabellen-Header
+  label(p, font.f12, MUTED, 22, 60, 150, LV_TEXT_ALIGN_LEFT, "Raum");
+  label(p, font.f12, MUTED, 200, 60, 50, LV_TEXT_ALIGN_CENTER, "IST");
+  label(p, font.f12, MUTED, 260, 60, 50, LV_TEXT_ALIGN_CENTER, "SOLL");
+  
+  // Raum-Namen und Temperaturen (später dynamisch aktualisieren)
+  struct RoomData {
+    const char *name;
+    float *ist;
+    float *soll;
+  };
+  
+  RoomData rooms[4][4] = {
+    // UG (4 Räume)
+    {
+      {"UG Bad", &in.climate_ug_bad_ist, &in.climate_ug_bad_soll},
+      {"UG Basteln", &in.climate_ug_basteln_ist, &in.climate_ug_basteln_soll},
+      {"UG Gäste", &in.climate_ug_gaste_ist, &in.climate_ug_gaste_soll},
+      {"UG Schlafen", &in.climate_ug_schlafen_ist, &in.climate_ug_schlafen_soll}
+    },
+    // EG (2 Räume)
+    {
+      {"EG Wohnen", &in.climate_eg_wohnen_ist, &in.climate_eg_wohnen_soll},
+      {"EG WC", &in.climate_eg_wc_ist, &in.climate_eg_wc_soll},
+      {nullptr, nullptr, nullptr},
+      {nullptr, nullptr, nullptr}
+    },
+    // OG (4 Räume)
+    {
+      {"OG Ankleide", &in.climate_og_ankleide_ist, &in.climate_og_ankleide_soll},
+      {"OG Bad", &in.climate_og_bad_ist, &in.climate_og_bad_soll},
+      {"OG Büro", &in.climate_og_buro_ist, &in.climate_og_buro_soll},
+      {"OG Schlafen", &in.climate_og_schlafen_ist, &in.climate_og_schlafen_soll}
+    },
+    // DG (1 Raum)
+    {
+      {"DG Beratung", &in.climate_dg_beratung_ist, &in.climate_dg_beratung_soll},
+      {nullptr, nullptr, nullptr},
+      {nullptr, nullptr, nullptr},
+      {nullptr, nullptr, nullptr}
+    }
+  };
+  
+  // Raum-Einträge
+  int room_count = room_counts[floor];
+  for (int i = 0; i < room_count; i++) {
+    int y = 90 + i * 50;
+    RoomData &r = rooms[floor][i];
+    
+    if (!r.name) break;
+    
+    // Raum-Name
+    label(p, font.f12, FG, 22, y, 150, LV_TEXT_ALIGN_LEFT, r.name);
+    
+    // IST und SOLL (werden später in update Funktion aktualisiert)
+    char buf[32];
+    snprintf(buf, sizeof buf, "%.1f°", nz(*r.ist));
+    label(p, font.f12, FG, 200, y, 50, LV_TEXT_ALIGN_CENTER, buf);
+    
+    snprintf(buf, sizeof buf, "%.1f°", nz(*r.soll));
+    label(p, font.f12, FG, 260, y, 50, LV_TEXT_ALIGN_CENTER, buf);
   }
 }
 
@@ -1025,11 +1134,21 @@ inline void fps_update() {
 // ---------------------------------------------------------------------------
 // Aufbau gesamt
 // ---------------------------------------------------------------------------
-inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3) {
+inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3, 
+                  lv_obj_t *page_ug, lv_obj_t *page_eg, lv_obj_t *page_og, lv_obj_t *page_dg) {
+  // Globale Referenzen setzen für Event-Handler
+  g_page_temperature_obj = page3;
+  g_page_floor_ug_obj = page_ug;
+  g_page_floor_eg_obj = page_eg;
+  g_page_floor_og_obj = page_og;
+  g_page_floor_dg_obj = page_dg;
+  
   ui.page = page1;
   ui.page2 = page2;
   ui.page3 = page3;
-  for (lv_obj_t *p : {page1, page2, page3}) {
+  
+  // Alle Pages vorbereiten
+  for (lv_obj_t *p : {page1, page2, page3, page_ug, page_eg, page_og, page_dg}) {
     lv_obj_set_style_bg_color(p, hex(BG), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_all(p, 0, 0);
@@ -1037,14 +1156,26 @@ inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3) {
     lv_obj_remove_flag(p, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scrollbar_mode(p, LV_SCROLLBAR_MODE_OFF);
   }
+  
+  // Dashboard (page1) aufbauen
   build_sky(page1);
   build_paths(page1);
   build_nodes(page1);
   build_header(page1);
   build_banner(page1);
   build_burst(page1);
+  
+  // Today-Screen (page2)
   build_page2(page2);
+  
+  // Temperature-Screen (page3)
   build_page3(page3);
+  
+  // Floor-Screens (pages 4-7)
+  build_floor_screen(page_ug, 0);  // UG
+  build_floor_screen(page_eg, 1);  // EG
+  build_floor_screen(page_og, 2);  // OG
+  build_floor_screen(page_dg, 3);  // DG
   
   for (int i = 0; i < 3; i++) {
     ui.dots[i] = box(lv_layer_top(), 0, 472, 4, 4);
