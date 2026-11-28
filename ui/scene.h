@@ -1008,19 +1008,20 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
   
   // === Oben: Zeit, Wochentag, Datum ===
   char buf[64];
-  if (time_valid()) {
-    int m = now_minutes();
-    dashboard::fmt_clock(buf, sizeof buf, m);
-    label(p, font.f14, MUTED, 22, 8, 150, LV_TEXT_ALIGN_LEFT, buf);  // Zeit
-    
-    auto t = now_fn();
-    static const char *const wd[] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
-    snprintf(buf, sizeof buf, "%s", wd[(t.day_of_week + 6) % 7]);
-    label(p, font.f12, MUTED, 22, 26, 100, LV_TEXT_ALIGN_LEFT, buf);  // Wochentag
-    
-    snprintf(buf, sizeof buf, "%02d.%02d.", t.day_of_month, t.month);
-    label(p, font.f12, MUTED, 110, 26, 60, LV_TEXT_ALIGN_LEFT, buf);  // Datum
-  }
+  
+  // Zeit anzeigen (ohne time_valid Check)
+  int m = now_minutes();
+  dashboard::fmt_clock(buf, sizeof buf, m);
+  label(p, font.f14, MUTED, 22, 8, 150, LV_TEXT_ALIGN_LEFT, buf);  // Zeit
+  
+  // Wochentag und Datum
+  auto t = now_fn();
+  static const char *const wd[] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
+  snprintf(buf, sizeof buf, "%s", wd[(t.day_of_week + 6) % 7]);
+  label(p, font.f12, MUTED, 22, 26, 100, LV_TEXT_ALIGN_LEFT, buf);  // Wochentag
+  
+  snprintf(buf, sizeof buf, "%02d.%02d.", t.day_of_month, t.month);
+  label(p, font.f12, MUTED, 110, 26, 60, LV_TEXT_ALIGN_LEFT, buf);  // Datum
   
   // Back-Button rechts unten
   lv_obj_t *back_btn = rounded_btn(p, 410, 444, 50, 36, "← Zurück", FAINT);
@@ -1126,14 +1127,14 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     label(p, font.f10b, MUTED, gauge_cx - gauge_r + 7, card_y + 50, 20, LV_TEXT_ALIGN_RIGHT, "15");  // +7 statt +6
     label(p, font.f10b, MUTED, gauge_cx + gauge_r - 7, card_y + 50, 20, LV_TEXT_ALIGN_LEFT, "25");   // -7 statt -6
     
-    // Skala-Markierungen: 1°C Schritte von 15-25°C (11 Markierungen insgesamt)
-    // Jede Markierung: 4px lang, 1px breit, von Radius (gauge_r-4) bis gauge_r
+    // Skala-Markierungen: 1°C Schritte von 15-25°C (11 Markierungen)
+    // Jede Markierung: kleiner Arc (1px breit) am inneren Rand des Gauge
     for (int temp_step = 0; temp_step <= 10; temp_step++) {
       int angle = (temp_step * 270) / 10;  // 0-270° verteilt auf 10 Schritte
       
-      // Markierung als kleiner Arc (1px breit)
-      lv_obj_t *tick_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r - 2, 1, MUTED, LV_OPA_60);
-      arc_span(tick_arc, angle, angle + 1);  // 1° Breite
+      // Markierung als kleiner Arc (2px breit für Sichtbarkeit)
+      lv_obj_t *tick_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r - 1, 2, MUTED, LV_OPA_80);
+      arc_span(tick_arc, angle, angle + 2);  // 2° Breite für bessere Sichtbarkeit
     }
     
     // === MITTE: Raum-Name mit Floor-Name und SOLL-Temperatur ===
