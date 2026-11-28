@@ -1122,17 +1122,13 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     // Speichern für spätere Updates
     ui.floor_room_arc[floor][i] = gauge_arc;
     
-    // IST-Temperatur-Text im Arc (ohne Einheit)
-    char buf[16];
-    snprintf(buf, sizeof buf, "%.1f", ist_temp);
-    ui.floor_room_ist_label[floor][i] = label(p, font.f20b, FG, gauge_cx, card_y + 28, 50, LV_TEXT_ALIGN_CENTER, buf);
-    
     // SOLL-Temperatur oben mittig über Arc (kleiner Font)
     snprintf(buf, sizeof buf, "%.1f", nz(*r.soll));
     ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, gauge_cx, card_y + 8, 50, LV_TEXT_ALIGN_CENTER, buf);
     
-    // °C Einheit unten mittig unter IST-Temperatur
-    label(p, font.f12, MUTED, gauge_cx, card_y + 42, 30, LV_TEXT_ALIGN_CENTER, "°C");
+    // IST-Temperatur-Text im Arc (ohne Einheit, ohne °)
+    snprintf(buf, sizeof buf, "%.1f", ist_temp);
+    ui.floor_room_ist_label[floor][i] = label(p, font.f20b, FG, gauge_cx, card_y + 28, 50, LV_TEXT_ALIGN_CENTER, buf);
     
     // Skala-Markierungen: 1°C Schritte von 15-25°C (11 Markierungen)
     // Verlängert bis zum grauen Arc (gauge_r-8 statt gauge_r-9) und 4px breit (statt 3px)
@@ -1144,10 +1140,13 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
       arc_span(tick_arc, angle, angle + 2);  // 2° Breite
     }
     
-    // Skala-Labels: 15 und 25 (ohne °) an Start/Ende des Arc-180°
-    // Y-Position: Unterkante Schrift bündig mit Arc-Anfang/Ende (gauge_cy + gauge_r - 2)
-    label(p, font.f12, MUTED, gauge_cx - 23, gauge_cy + 20, 30, LV_TEXT_ALIGN_CENTER, "15");
-    label(p, font.f12, MUTED, gauge_cx + 23, gauge_cy + 20, 30, LV_TEXT_ALIGN_CENTER, "25");
+    // Skala-Labels und Einheit unten um den Arc herum
+    // Links: 15
+    label(p, font.f12, MUTED, gauge_cx - 28, gauge_cy + 20, 20, LV_TEXT_ALIGN_CENTER, "15");
+    // Mitte unten: °C (unterhalb IST-Temperatur)
+    label(p, font.f12, MUTED, gauge_cx, gauge_cy + 20, 20, LV_TEXT_ALIGN_CENTER, "°C");
+    // Rechts: 25
+    label(p, font.f12, MUTED, gauge_cx + 28, gauge_cy + 20, 20, LV_TEXT_ALIGN_CENTER, "25");
     
     // === MITTE: Raum-Name mit Floor-Name ===
     int mid_x = 150;
