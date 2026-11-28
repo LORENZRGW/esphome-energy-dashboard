@@ -84,6 +84,8 @@ struct Inputs {
   // Wärmepumpe und Warmwasser (Erneuerbare Energien)
   float hoy_domestic_hot_water_temp = NAN;
   float import_grid_kwh = NAN;
+  // Neue Tageswerte für Grid-Knoten (in kWh)
+  float grid_imported_day = NAN, grid_exported_day = NAN;
   
   // Alle Raum-Temperaturen (IST und SOLL) für Floor-Popups
   // UG (4 Räume)
