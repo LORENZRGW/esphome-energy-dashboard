@@ -1006,22 +1006,23 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
   const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
   int room_counts[4] = {4, 2, 4, 1};
   
-  // === Oben: Zeit, Wochentag, Datum ===
+  // === Oben: Zeit, Wochentag, Datum (wie auf Seite 1) ===
   char buf[64];
   
-  // Zeit anzeigen (ohne time_valid Check)
+  // Zeit (Font.f36b, wie Seite 1)
   int m = now_minutes();
   dashboard::fmt_clock(buf, sizeof buf, m);
-  label(p, font.f14, MUTED, 22, 8, 150, LV_TEXT_ALIGN_LEFT, buf);  // Zeit
+  label(p, font.f36b, FG, 20, 8, 150, LV_TEXT_ALIGN_LEFT, buf);  // Zeit - großer Font wie Seite 1
   
-  // Wochentag und Datum
+  // Wochentag (Font.f16, zentriert wie Seite 1)
   auto t = now_fn();
   static const char *const wd[] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
   snprintf(buf, sizeof buf, "%s", wd[(t.day_of_week + 6) % 7]);
-  label(p, font.f12, MUTED, 22, 26, 100, LV_TEXT_ALIGN_LEFT, buf);  // Wochentag
+  label(p, font.f16, MUTED, 240, 8, 280, LV_TEXT_ALIGN_CENTER, buf);  // Wochentag - wie Seite 1
   
+  // Datum (Font.f36b, rechts wie Seite 1)
   snprintf(buf, sizeof buf, "%02d.%02d.", t.day_of_month, t.month);
-  label(p, font.f12, MUTED, 110, 26, 60, LV_TEXT_ALIGN_LEFT, buf);  // Datum
+  label(p, font.f36b, FG, 460, 8, 180, LV_TEXT_ALIGN_RIGHT, buf);  // Datum - großer Font wie Seite 1
   
   // Back-Button rechts unten
   lv_obj_t *back_btn = rounded_btn(p, 410, 444, 50, 36, "← Zurück", FAINT);
@@ -1116,35 +1117,30 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     // Speichern für spätere Updates
     ui.floor_room_arc[floor][i] = gauge_arc;
     
-    // IST-Temperatur-Text in der Mitte (weiter nach oben verschoben, damit nicht in Arc schneidet)
+    // IST-Temperatur-Text im Arc (ohne Einheit)
     char buf[16];
-    snprintf(buf, sizeof buf, "%.1f", ist_temp);  // Ohne ° - Einheit wird separat geschrieben
-    ui.floor_room_ist_label[floor][i] = label(p, font.f20b, FG, gauge_cx, card_y + 24, 50, LV_TEXT_ALIGN_CENTER, buf);
+    snprintf(buf, sizeof buf, "%.1f", ist_temp);
+    ui.floor_room_ist_label[floor][i] = label(p, font.f20b, FG, gauge_cx, card_y + 28, 50, LV_TEXT_ALIGN_CENTER, buf);
     
-    label(p, font.f10b, MUTED, gauge_cx, card_y + 52, 50, LV_TEXT_ALIGN_CENTER, "°C");  // 8px tiefer (44→52)
-    
-    // Skala-Labels: "15" links unten, "25" rechts unten - weitere 1px entfernen
-    label(p, font.f10b, MUTED, gauge_cx - gauge_r + 7, card_y + 50, 20, LV_TEXT_ALIGN_RIGHT, "15");  // +7 statt +6
-    label(p, font.f10b, MUTED, gauge_cx + gauge_r - 7, card_y + 50, 20, LV_TEXT_ALIGN_LEFT, "25");   // -7 statt -6
+    // SOLL-Temperatur oberhalb der IST-Temperatur im Arc (2px tiefer)
+    snprintf(buf, sizeof buf, "%.1f", nz(*r.soll));
+    ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, gauge_cx, card_y + 14, 50, LV_TEXT_ALIGN_CENTER, buf);  // 2px tiefer: +12 → +14
     
     // Skala-Markierungen: 1°C Schritte von 15-25°C (11 Markierungen)
-    // Jede Markierung: kleiner Arc (1px breit) am inneren Rand des Gauge
+    // Verlängert um weitere 4px zur Mitte (gauge_r-5 → gauge_r-9) und 3px breit
     for (int temp_step = 0; temp_step <= 10; temp_step++) {
       int angle = (temp_step * 270) / 10;  // 0-270° verteilt auf 10 Schritte
       
-      // Markierung als kleiner Arc (2px breit für Sichtbarkeit)
-      lv_obj_t *tick_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r - 1, 2, MUTED, LV_OPA_80);
-      arc_span(tick_arc, angle, angle + 2);  // 2° Breite für bessere Sichtbarkeit
+      // Markierung als kleiner Arc (3px breit) - verlängert zur Mitte um insgesamt 8px
+      lv_obj_t *tick_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r - 9, 3, MUTED, LV_OPA_80);  // gauge_r-9, 3px breit
+      arc_span(tick_arc, angle, angle + 2);  // 2° Breite
     }
     
-    // === MITTE: Raum-Name mit Floor-Name und SOLL-Temperatur ===
+    // === MITTE: Raum-Name mit Floor-Name ===
     int mid_x = 150;
     char room_full_name[64];
     snprintf(room_full_name, sizeof room_full_name, "%s %s", floor_names[floor], r.name);  // z.B. "UG Bad"
     label(p, font.f20b, FG, mid_x, card_y + 8, 150, LV_TEXT_ALIGN_LEFT, room_full_name);
-    
-    snprintf(buf, sizeof buf, "%.1f° Soll", nz(*r.soll));
-    ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, mid_x, card_y + 36, 150, LV_TEXT_ALIGN_LEFT, buf);
     
     // === RECHTE SEITE: Status-Button ===
     int btn_x = 370, btn_y = card_y + 36;  // Zentriert in rechter Hälfte, vertikal mittig
