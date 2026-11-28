@@ -1127,9 +1127,9 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     snprintf(buf, sizeof buf, "%.1f", ist_temp);
     ui.floor_room_ist_label[floor][i] = label(p, font.f20b, FG, gauge_cx, card_y + 28, 50, LV_TEXT_ALIGN_CENTER, buf);
     
-    // SOLL-Temperatur oberhalb der IST-Temperatur im Arc (2px tiefer)
+    // SOLL-Temperatur oben mittig über Arc (kleiner Font)
     snprintf(buf, sizeof buf, "%.1f", nz(*r.soll));
-    ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, gauge_cx, card_y + 14, 50, LV_TEXT_ALIGN_CENTER, buf);  // 2px tiefer: +12 → +14
+    ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, gauge_cx, card_y + 8, 50, LV_TEXT_ALIGN_CENTER, buf);
     
     // °C Einheit unten mittig unter IST-Temperatur
     label(p, font.f12, MUTED, gauge_cx, card_y + 42, 30, LV_TEXT_ALIGN_CENTER, "°C");
