@@ -1067,11 +1067,11 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     lv_obj_set_style_border_width(card, 1, 0);
     lv_obj_set_style_border_color(card, hex(FAINT), 0);
     // Schatten: 3px unten und rechts
-    lv_obj_set_style_shadow_width(card, 3, 0);
+    lv_obj_set_style_shadow_width(card, 4, 0);  // 3→4px für bessere Sichtbarkeit
     lv_obj_set_style_shadow_offset_x(card, 3, 0);
     lv_obj_set_style_shadow_offset_y(card, 3, 0);
     lv_obj_set_style_shadow_color(card, hex(0x000000), 0);
-    lv_obj_set_style_shadow_opa(card, LV_OPA_30, 0);
+    lv_obj_set_style_shadow_opa(card, LV_OPA_50, 0);  // 30%→50% für besseren Kontrast
     
     // === LINKE SEITE: Temperatur-Gauge (Arc) ===
     int gauge_cx = 80, gauge_cy = card_y + 36, gauge_r = 33;  // gauge_r: 28→33 (+5px), cy angepasst
@@ -1102,14 +1102,14 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     
     // IST-Temperatur-Text in der Mitte (weiter nach oben verschoben, damit nicht in Arc schneidet)
     char buf[16];
-    snprintf(buf, sizeof buf, "%.1f°", ist_temp);
+    snprintf(buf, sizeof buf, "%.1f", ist_temp);  // Ohne ° - Einheit wird separat geschrieben
     ui.floor_room_ist_label[floor][i] = label(p, font.f20b, FG, gauge_cx, card_y + 24, 50, LV_TEXT_ALIGN_CENTER, buf);
     
-    label(p, font.f10b, MUTED, gauge_cx, card_y + 44, 50, LV_TEXT_ALIGN_CENTER, "°C");
+    label(p, font.f10b, MUTED, gauge_cx, card_y + 52, 50, LV_TEXT_ALIGN_CENTER, "°C");  // 8px tiefer (44→52)
     
-    // Skala-Labels: "15" links unten, "25" rechts unten
-    label(p, font.f10b, MUTED, gauge_cx - gauge_r - 8, card_y + 42, 20, LV_TEXT_ALIGN_RIGHT, "15");
-    label(p, font.f10b, MUTED, gauge_cx + gauge_r + 8, card_y + 42, 20, LV_TEXT_ALIGN_LEFT, "25");
+    // Skala-Labels: "15" links unten, "25" rechts unten - 5px näher zum Arc (gauge_r-5), 8px tiefer
+    label(p, font.f10b, MUTED, gauge_cx - gauge_r + 5, card_y + 50, 20, LV_TEXT_ALIGN_RIGHT, "15");  // -gauge_r+5 (näher zum Arc), +50 (8px tiefer)
+    label(p, font.f10b, MUTED, gauge_cx + gauge_r - 5, card_y + 50, 20, LV_TEXT_ALIGN_LEFT, "25");   // +gauge_r-5 (näher zum Arc), +50 (8px tiefer)
     
     // === MITTE: Raum-Name und SOLL-Temperatur ===
     int mid_x = 150;
