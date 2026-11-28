@@ -1006,11 +1006,24 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
   const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
   int room_counts[4] = {4, 2, 4, 1};
   
-  // Floor-Name als Titel oben links
-  label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, floor_names[floor]);
+  // === Oben: Zeit, Wochentag, Datum ===
+  char buf[64];
+  if (time_valid()) {
+    int m = now_minutes();
+    dashboard::fmt_clock(buf, sizeof buf, m);
+    label(p, font.f14, MUTED, 22, 8, 150, LV_TEXT_ALIGN_LEFT, buf);  // Zeit
+    
+    auto t = now_fn();
+    static const char *const wd[] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
+    snprintf(buf, sizeof buf, "%s", wd[(t.day_of_week + 6) % 7]);
+    label(p, font.f12, MUTED, 22, 26, 100, LV_TEXT_ALIGN_LEFT, buf);  // Wochentag
+    
+    snprintf(buf, sizeof buf, "%02d.%02d.", t.day_of_month, t.month);
+    label(p, font.f12, MUTED, 110, 26, 60, LV_TEXT_ALIGN_LEFT, buf);  // Datum
+  }
   
-  // Back-Button oben rechts
-  lv_obj_t *back_btn = rounded_btn(p, 410, 14, 50, 36, "← Zurück", FAINT);
+  // Back-Button rechts unten
+  lv_obj_t *back_btn = rounded_btn(p, 410, 444, 50, 36, "← Zurück", FAINT);
   lv_obj_add_event_cb(back_btn, back_btn_event_handler, LV_EVENT_RELEASED, nullptr);
   
   // Raum-Daten
@@ -1071,7 +1084,7 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     lv_obj_set_style_shadow_offset_x(card, 3, 0);
     lv_obj_set_style_shadow_offset_y(card, 3, 0);
     lv_obj_set_style_shadow_spread(card, 1, 0);  // Spread für weicheren Schatten
-    lv_obj_set_style_shadow_color(card, hex(0x000000), 0);
+    lv_obj_set_style_shadow_color(card, hex(0xFF6A2B), 0);  // Heizstab-Orange
     lv_obj_set_style_shadow_opa(card, LV_OPA_60, 0);  // 50%→60%
     
     // === LINKE SEITE: Temperatur-Gauge (Arc) ===
@@ -1109,13 +1122,25 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     
     label(p, font.f10b, MUTED, gauge_cx, card_y + 52, 50, LV_TEXT_ALIGN_CENTER, "°C");  // 8px tiefer (44→52)
     
-    // Skala-Labels: "15" links unten, "25" rechts unten - 1px weniger entfernt (zu nah vorher)
-    label(p, font.f10b, MUTED, gauge_cx - gauge_r + 6, card_y + 50, 20, LV_TEXT_ALIGN_RIGHT, "15");  // +6 statt +5
-    label(p, font.f10b, MUTED, gauge_cx + gauge_r - 6, card_y + 50, 20, LV_TEXT_ALIGN_LEFT, "25");   // -6 statt -5
+    // Skala-Labels: "15" links unten, "25" rechts unten - weitere 1px entfernen
+    label(p, font.f10b, MUTED, gauge_cx - gauge_r + 7, card_y + 50, 20, LV_TEXT_ALIGN_RIGHT, "15");  // +7 statt +6
+    label(p, font.f10b, MUTED, gauge_cx + gauge_r - 7, card_y + 50, 20, LV_TEXT_ALIGN_LEFT, "25");   // -7 statt -6
     
-    // === MITTE: Raum-Name und SOLL-Temperatur ===
+    // Skala-Markierungen: 1°C Schritte von 15-25°C (11 Markierungen insgesamt)
+    // Jede Markierung: 4px lang, 1px breit, von Radius (gauge_r-4) bis gauge_r
+    for (int temp_step = 0; temp_step <= 10; temp_step++) {
+      int angle = (temp_step * 270) / 10;  // 0-270° verteilt auf 10 Schritte
+      
+      // Markierung als kleiner Arc (1px breit)
+      lv_obj_t *tick_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r - 2, 1, MUTED, LV_OPA_60);
+      arc_span(tick_arc, angle, angle + 1);  // 1° Breite
+    }
+    
+    // === MITTE: Raum-Name mit Floor-Name und SOLL-Temperatur ===
     int mid_x = 150;
-    label(p, font.f20b, FG, mid_x, card_y + 8, 150, LV_TEXT_ALIGN_LEFT, r.name);
+    char room_full_name[64];
+    snprintf(room_full_name, sizeof room_full_name, "%s %s", floor_names[floor], r.name);  // z.B. "UG Bad"
+    label(p, font.f20b, FG, mid_x, card_y + 8, 150, LV_TEXT_ALIGN_LEFT, room_full_name);
     
     snprintf(buf, sizeof buf, "%.1f° Soll", nz(*r.soll));
     ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, mid_x, card_y + 36, 150, LV_TEXT_ALIGN_LEFT, buf);
