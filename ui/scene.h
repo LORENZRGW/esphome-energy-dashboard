@@ -233,14 +233,14 @@ inline void arc_span(lv_obj_t *a, int start, int end) {
     lv_arc_set_angles(a, start, end);
 }
 
-// Create a 270° Gauge Arc (from 10:30 to 1:30, left to right)
+// Create a 270° Gauge Arc (from 1:30 to 10:30, right to left)
 inline lv_obj_t *create_gauge_arc(lv_obj_t *parent, int cx, int cy, int r, int width, uint32_t col, lv_opa_t opa) {
   lv_obj_t *a = lv_arc_create(parent);
   lv_obj_remove_style_all(a);
   lv_obj_set_pos(a, cx - r, cy - r);
   lv_obj_set_size(a, 2 * r, 2 * r);
   lv_obj_remove_flag(a, LV_OBJ_FLAG_CLICKABLE);
-  lv_arc_set_rotation(a, 315);  // Rotation: 315° = Start bei 10:30 Uhr
+  lv_arc_set_rotation(a, 135);  // Rotation: 135° = Start bei 1:30 Uhr
   lv_arc_set_bg_angles(a, 0, 270);  // Skala: 270° (nicht volle 360°)
   lv_arc_set_angles(a, 0, 0);
   lv_obj_set_style_arc_width(a, width, LV_PART_MAIN);
@@ -1115,7 +1115,7 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     // === RECHTE SEITE: Status-Button ===
     int btn_x = 370, btn_y = card_y + 40;  // Zentriert in rechter Hälfte, vertikal mittig
     lv_obj_t *status_btn = disc(p, btn_x, btn_y, 20, 0x00AA00);
-    label(p, font.f16, FG, btn_x, btn_y - 2, 40, LV_TEXT_ALIGN_CENTER, "●");  // Bullet point statt ⊙
+    label(p, font.f12, FG, btn_x, btn_y - 2, 40, LV_TEXT_ALIGN_CENTER, "●");  // Smaller bullet point
     
     // Speichern für Kompatibilität
     ui.floor_room_ist[floor][i] = gauge_arc;
