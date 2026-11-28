@@ -1141,10 +1141,13 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
       arc_span(tick_arc, angle, angle + 2);  // 2° Breite
     }
     
-    // Skala-Labels: 15° (links unten) und 25° (rechts unten)
-    // Positionen: +7px von Arc nach außen, 8px tiefer
-    label(p, font.f12, MUTED, gauge_cx - 23, gauge_cy + 25, 30, LV_TEXT_ALIGN_CENTER, "15°");
-    label(p, font.f12, MUTED, gauge_cx + 23, gauge_cy + 25, 30, LV_TEXT_ALIGN_CENTER, "25°");
+    // Skala-Labels: 15 und 25 (ohne °) an Start/Ende des Arc-180°
+    // Y-Position: Unterkante Schrift bündig mit Arc-Anfang/Ende (gauge_cy + gauge_r - 2)
+    label(p, font.f12, MUTED, gauge_cx - 23, gauge_cy + 20, 30, LV_TEXT_ALIGN_CENTER, "15");
+    label(p, font.f12, MUTED, gauge_cx + 23, gauge_cy + 20, 30, LV_TEXT_ALIGN_CENTER, "25");
+    
+    // °C Einheit mittig oben zwischen den Werten (gleiche Font wie Labels)
+    label(p, font.f12, MUTED, gauge_cx, gauge_cy - 25, 30, LV_TEXT_ALIGN_CENTER, "°C");
     
     // === MITTE: Raum-Name mit Floor-Name ===
     int mid_x = 150;
