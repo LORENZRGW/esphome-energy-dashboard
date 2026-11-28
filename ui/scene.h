@@ -1141,6 +1141,11 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
       arc_span(tick_arc, angle, angle + 2);  // 2° Breite
     }
     
+    // Skala-Labels: 15° (links unten) und 25° (rechts unten)
+    // Positionen: +7px von Arc nach außen, 8px tiefer
+    label(p, font.f12, MUTED, gauge_cx - 23, gauge_cy + 25, 30, LV_TEXT_ALIGN_CENTER, "15°");
+    label(p, font.f12, MUTED, gauge_cx + 23, gauge_cy + 25, 30, LV_TEXT_ALIGN_CENTER, "25°");
+    
     // === MITTE: Raum-Name mit Floor-Name ===
     int mid_x = 150;
     char room_full_name[64];
@@ -2045,11 +2050,17 @@ inline void slow_tick() {
   set_text(ui.bat_eta, buf);
   lv_obj_set_style_text_color(ui.bat_eta, hex(nz(in.soc) >= 99.5f ? C_BAT : MUTED), 0);
 
-  // Wärmepumpe: Farbe nach Netzstrom-Bezug (0 kWh blau ... 20 kWh orange)
+  // Wärmepumpe: Farbe nach Netzstrom-Bezug (0 W blau ... 20000 W/20 kW orange)
   if (!std::isnan(in.import_grid_kwh)) {
-    snprintf(buf, sizeof buf, "%.1f kWh", nz(in.import_grid_kwh));
+    // Konvertiere W zu kW (1 Dezimalstelle mit Kommatrennzeichen)
+    float kw_value = nz(in.import_grid_kwh) / 1000.0f;
+    snprintf(buf, sizeof buf, "%.1f kW", kw_value);
+    // Ersetze Punkt durch Komma
+    for (char *p = buf; *p; p++) {
+      if (*p == '.') *p = ',';
+    }
     set_text(ui.boil_temp, buf);
-    float t = std::clamp(nz(in.import_grid_kwh) / 20.0f, 0.0f, 1.0f);
+    float t = std::clamp(kw_value / 20.0f, 0.0f, 1.0f);
     uint8_t r = (uint8_t) (46 + (255 - 46) * t), g = (uint8_t) (140 + (106 - 140) * t), b = (uint8_t) (255 + (43 - 255) * t);
     uint32_t c = (r << 16) | (g << 8) | b;
     static uint32_t last_c = 0;
