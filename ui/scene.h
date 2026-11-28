@@ -1067,11 +1067,12 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     lv_obj_set_style_border_width(card, 1, 0);
     lv_obj_set_style_border_color(card, hex(FAINT), 0);
     // Schatten: 3px unten und rechts
-    lv_obj_set_style_shadow_width(card, 4, 0);  // 3→4px für bessere Sichtbarkeit
+    lv_obj_set_style_shadow_width(card, 6, 0);  // 4→6px für bessere Sichtbarkeit
     lv_obj_set_style_shadow_offset_x(card, 3, 0);
     lv_obj_set_style_shadow_offset_y(card, 3, 0);
+    lv_obj_set_style_shadow_spread(card, 1, 0);  // Spread für weicheren Schatten
     lv_obj_set_style_shadow_color(card, hex(0x000000), 0);
-    lv_obj_set_style_shadow_opa(card, LV_OPA_50, 0);  // 30%→50% für besseren Kontrast
+    lv_obj_set_style_shadow_opa(card, LV_OPA_60, 0);  // 50%→60%
     
     // === LINKE SEITE: Temperatur-Gauge (Arc) ===
     int gauge_cx = 80, gauge_cy = card_y + 36, gauge_r = 33;  // gauge_r: 28→33 (+5px), cy angepasst
@@ -1088,8 +1089,9 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     // Glow-Hintergrund (voller Bereich, sehr helles grau zur Referenz)
     lv_obj_t *glow_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r, 8, 0x444444, LV_OPA_10);
     
-    // Hintergrund-Arc (volle Skala 15-25°C, grau, 270°)
-    lv_obj_t *bg_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r, 4, FAINT, LV_OPA_30);
+    // Hintergrund-Arc (volle Skala 15-25°C, grau, 270°) - VOLLSTÄNDIGER RING
+    lv_obj_t *bg_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r, 4, MUTED, LV_OPA_50);
+    arc_span(bg_arc, 0, 270);  // Vollständiger 270° Arc
     
     // Gauge-Arc mit Temperaturwert (von 15 bis 25°C mapped auf 0-270°)
     int arc_start = 0;
@@ -1107,9 +1109,9 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     
     label(p, font.f10b, MUTED, gauge_cx, card_y + 52, 50, LV_TEXT_ALIGN_CENTER, "°C");  // 8px tiefer (44→52)
     
-    // Skala-Labels: "15" links unten, "25" rechts unten - 5px näher zum Arc (gauge_r-5), 8px tiefer
-    label(p, font.f10b, MUTED, gauge_cx - gauge_r + 5, card_y + 50, 20, LV_TEXT_ALIGN_RIGHT, "15");  // -gauge_r+5 (näher zum Arc), +50 (8px tiefer)
-    label(p, font.f10b, MUTED, gauge_cx + gauge_r - 5, card_y + 50, 20, LV_TEXT_ALIGN_LEFT, "25");   // +gauge_r-5 (näher zum Arc), +50 (8px tiefer)
+    // Skala-Labels: "15" links unten, "25" rechts unten - 1px weniger entfernt (zu nah vorher)
+    label(p, font.f10b, MUTED, gauge_cx - gauge_r + 6, card_y + 50, 20, LV_TEXT_ALIGN_RIGHT, "15");  // +6 statt +5
+    label(p, font.f10b, MUTED, gauge_cx + gauge_r - 6, card_y + 50, 20, LV_TEXT_ALIGN_LEFT, "25");   // -6 statt -5
     
     // === MITTE: Raum-Name und SOLL-Temperatur ===
     int mid_x = 150;
