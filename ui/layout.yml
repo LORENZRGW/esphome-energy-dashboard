@@ -153,7 +153,8 @@ interval:
       - lambda: |-
           if (lv_screen_active() == id(page_dashboard).obj && id(display_backlight).current_values.is_on())
             dash::tick();
-  # Texte, Ringe, Sonne, Hinweis, Tagesverlauf, FPS
+  # Texte, Ringe, Sonne, Hinweis, Tagesverlauf, FPS, Floor-Bildschirme
+  # wird auf ALLEN Seiten aufgerufen, damit Raumtemperaturen aktualisiert werden
   - interval: 1s
     then:
       - lambda: dash::slow_tick();
