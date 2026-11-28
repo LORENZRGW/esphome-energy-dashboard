@@ -81,6 +81,9 @@ struct Inputs {
   // System-Temperaturen (°C)
   float waepu_vl_temp = NAN, outdoor_temp = NAN;
   float boiler_temp = NAN;
+  // Wärmepumpe und Warmwasser (Erneuerbare Energien)
+  float hoy_domestic_hot_water_temp = NAN;
+  float import_grid_kwh = NAN;
   
   // Alle Raum-Temperaturen (IST und SOLL) für Floor-Popups
   // UG (4 Räume)
@@ -711,7 +714,7 @@ inline void build_nodes(lv_obj_t *p) {
     ui.bat_pow = label(ui.g_bat, font.f14, 0xFFD1E4, 56, 58, 100, LV_TEXT_ALIGN_CENTER, "AKKU");  // f12→f14, 48→56, y 52→58, w 90→100
   }
   ui.bat_eta = label(p, font.f14, MUTED, N_BAT.x - 2, N_BAT.y + N_BAT.r + 11, 130, LV_TEXT_ALIGN_CENTER, "");  // f12→f14, y +9→+11, w 120→130
-  // Warmwasser / Heizstab
+  // Warmwasser / Wärmepumpe
   ui.g_boil = box(p, 0, 0, 480, 480);
   {
     auto n = N_BOIL;
@@ -724,18 +727,18 @@ inline void build_nodes(lv_obj_t *p) {
       lv_obj_add_flag(s, LV_OBJ_FLAG_HIDDEN);
     }
     ui.boil_temp = label(ui.g_boil, font.f24b, FG, n.x + 2, n.y - 12, 70, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 60→70
-    label(ui.g_boil, font.f12, MUTED, n.x + n.r + 12, n.y - 14, 80, LV_TEXT_ALIGN_LEFT, "HEIZSTAB", 1);  // f10b→f12, w 70→80
+    label(ui.g_boil, font.f12, MUTED, n.x + n.r + 12, n.y - 14, 80, LV_TEXT_ALIGN_LEFT, "WP", 1);  // f10b→f12, w 70→80
     ui.boil_rod = label(ui.g_boil, font.f14, MUTED, n.x + n.r + 12, n.y - 1, 80, LV_TEXT_ALIGN_LEFT, "");  // w 70→80
   }
-  // Gas und Wasser (untere Ecken)
+  // Wärmepumpe VL und Warmwasser (untere Ecken)
   ui.g_util = box(p, 0, 0, 480, 480);
   {
     ui.gas_icon = label(ui.g_util, font.i24, C_GAS, 18, 382, 28, LV_TEXT_ALIGN_LEFT, "\U000F0238");  // i20→i24, w 24→28
     ui.gas_val = label(ui.g_util, font.f16, FG, 46, 380, 90, LV_TEXT_ALIGN_LEFT, "--");  // f14→f16, x 42→46, w 80→90
-    label(ui.g_util, font.f12, MUTED, 46, 398, 90, LV_TEXT_ALIGN_LEFT, "GAS HEUTE", 1);  // f10b→f12, x 42→46
+    label(ui.g_util, font.f12, MUTED, 46, 398, 90, LV_TEXT_ALIGN_LEFT, "WP VL", 1);  // f10b→f12, x 42→46
     ui.water_icon = label(ui.g_util, font.i24, C_WATER, 462, 382, 28, LV_TEXT_ALIGN_RIGHT, "\U000F058C");  // i20→i24, w 24→28
     ui.water_val = label(ui.g_util, font.f16, FG, 434, 380, 90, LV_TEXT_ALIGN_RIGHT, "--");  // f14→f16, x 438→434, w 80→90
-    label(ui.g_util, font.f12, MUTED, 434, 398, 100, LV_TEXT_ALIGN_RIGHT, "WASSER HEUTE", 1);  // f10b→f12, x 438→434
+    label(ui.g_util, font.f12, MUTED, 434, 398, 100, LV_TEXT_ALIGN_RIGHT, "WARMWASSER", 1);  // f10b→f12, x 438→434
   }
 }
 
@@ -1917,13 +1920,13 @@ inline void update_floor_screens() {
     
     // Update IST-Temperatur Text-Label
     if (ui.floor_room_ist_label[r.floor][r.room]) {
-      snprintf(buf, sizeof buf, "%.1f°", ist_temp);
+      snprintf(buf, sizeof buf, "%.1f", ist_temp);
       set_text(ui.floor_room_ist_label[r.floor][r.room], buf);
     }
     
     // Update SOLL-Temperatur Text-Label
     if (ui.floor_room_soll_label[r.floor][r.room]) {
-      snprintf(buf, sizeof buf, "%.1f° Soll", soll_temp);
+      snprintf(buf, sizeof buf, "%.1f", soll_temp);
       set_text(ui.floor_room_soll_label[r.floor][r.room], buf);
     }
     
@@ -2040,11 +2043,11 @@ inline void slow_tick() {
   set_text(ui.bat_eta, buf);
   lv_obj_set_style_text_color(ui.bat_eta, hex(nz(in.soc) >= 99.5f ? C_BAT : MUTED), 0);
 
-  // Warmwasser: Farbe nach Temperatur (40 °C blau ... 65 °C orange)
-  if (!std::isnan(in.boiler_temp)) {
-    snprintf(buf, sizeof buf, "%d°", (int) lroundf(in.boiler_temp));
+  // Wärmepumpe: Farbe nach Netzstrom-Bezug (0 kWh blau ... 20 kWh orange)
+  if (!std::isnan(in.import_grid_kwh)) {
+    snprintf(buf, sizeof buf, "%.1f kWh", nz(in.import_grid_kwh));
     set_text(ui.boil_temp, buf);
-    float t = std::clamp((in.boiler_temp - 40) / 25, 0.0f, 1.0f);
+    float t = std::clamp(nz(in.import_grid_kwh) / 20.0f, 0.0f, 1.0f);
     uint8_t r = (uint8_t) (46 + (255 - 46) * t), g = (uint8_t) (140 + (106 - 140) * t), b = (uint8_t) (255 + (43 - 255) * t);
     uint32_t c = (r << 16) | (g << 8) | b;
     static uint32_t last_c = 0;
@@ -2067,10 +2070,19 @@ inline void slow_tick() {
   set_text(ui.boil_rod, buf);
   lv_obj_set_style_text_color(ui.boil_rod, hex(heating ? C_BOIL : MUTED), 0);
 
-  // Gas und Wasser
-  dashboard::fmt_num(buf, sizeof buf, nz(in.gas_day), 2, " m³");
+  // Wärmepumpe VL und Warmwasser Temperaturen
+  if (!std::isnan(in.waepu_vl_temp)) {
+    snprintf(buf, sizeof buf, "%.1f°C", nz(in.waepu_vl_temp));
+  } else {
+    snprintf(buf, sizeof buf, "--");
+  }
   set_text(ui.gas_val, buf);
-  dashboard::fmt_num(buf, sizeof buf, nz(in.water_day), 2, " m³");
+  
+  if (!std::isnan(in.hoy_domestic_hot_water_temp)) {
+    snprintf(buf, sizeof buf, "%.1f°C", nz(in.hoy_domestic_hot_water_temp));
+  } else {
+    snprintf(buf, sizeof buf, "--");
+  }
   set_text(ui.water_val, buf);
 
   update_sky();

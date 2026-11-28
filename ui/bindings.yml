@@ -19,6 +19,10 @@ sensor:
     on_value: [lambda: "dash::in.waepu_vl_temp = x;"]
   - id: !extend outdoor_temperature
     on_value: [lambda: "dash::in.outdoor_temp = x;"]
+  - id: !extend hoy_domestic_hot_water_0_tank_temperature
+    on_value: [lambda: "dash::in.hoy_domestic_hot_water_temp = x;"]
+  - id: !extend smart_meter_netzbezug
+    on_value: [lambda: "dash::in.import_grid_kwh = x;"]
   
   # UG (4 Räume) - IST und SOLL
   - id: !extend climate_ug_bad_ist
@@ -81,6 +85,10 @@ sensor:
     on_value: [lambda: "dash::in.import_day = x;"]
   - id: !extend grid_feed_in
     on_value: [lambda: "dash::in.export_day = x;"]
+  - id: !extend sh5_grid_imported_today
+    on_value: [lambda: "dash::in.grid_imported_day = x;"]
+  - id: !extend sh5_grid_exported_today
+    on_value: [lambda: "dash::in.grid_exported_day = x;"]
   - id: !extend home_power
     on_value: [lambda: "dash::in.home_day = x;"]
   - id: !extend battery_charge

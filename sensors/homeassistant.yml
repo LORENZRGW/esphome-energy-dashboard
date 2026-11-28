@@ -30,6 +30,17 @@ sensor:
     entity_id: sensor.m631_total_out_heute_00
     internal: true
 
+  # Neue Grid-Tageswerte aus SH5-System (für Netz-Knoten)
+  - platform: homeassistant
+    id: sh5_grid_imported_today
+    entity_id: sensor.sh5_0rt_local_daily_imported_energy
+    internal: true
+
+  - platform: homeassistant
+    id: sh5_grid_exported_today
+    entity_id: sensor.sh5_0rt_local_daily_exported_energy
+    internal: true
+
   # Home consumption today (kWh)
   - platform: homeassistant
     id: home_power
@@ -103,6 +114,18 @@ sensor:
   - platform: homeassistant
     id: outdoor_temperature
     entity_id: sensor.lohome_outdoor_temperature
+    internal: true
+
+  # Warmwasser Tank-Temperatur (°C) für WP-Knoten (Neubezeichnung)
+  - platform: homeassistant
+    id: hoy_domestic_hot_water_0_tank_temperature
+    entity_id: sensor.lohome_domestic_hot_water_0_tank_temperature
+    internal: true
+
+  # Netzstrom-Bezug (kWh) für WP-Knoten
+  - platform: homeassistant
+    id: smart_meter_netzbezug
+    entity_id: sensor.smart_meter_netzbezug
     internal: true
 
   # =====================================================================
