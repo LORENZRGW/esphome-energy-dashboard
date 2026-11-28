@@ -1054,21 +1054,27 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
   // Raum-Karten mit Gauges
   int room_count = room_counts[floor];
   for (int i = 0; i < room_count; i++) {
-    int card_y = 70 + i * 90;
+    int card_y = 70 + i * 82;  // Abstände reduziert (90→82, da Kachel um 8px kleiner)
     
     RoomData &r = rooms[floor][i];
     if (!r.name) break;
     
-    // Card-Box mit abgerundeten Ecken
-    lv_obj_t *card = box(p, 22, card_y, 416, 80);
+    // Card-Box mit abgerundeten Ecken und Schatten
+    lv_obj_t *card = box(p, 22, card_y, 416, 72);  // Höhe reduziert: 80→72 (8px kleiner)
     lv_obj_set_style_bg_color(card, hex(DISC), 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(card, 12, 0);
     lv_obj_set_style_border_width(card, 1, 0);
     lv_obj_set_style_border_color(card, hex(FAINT), 0);
+    // Schatten: 3px unten und rechts
+    lv_obj_set_style_shadow_width(card, 3, 0);
+    lv_obj_set_style_shadow_offset_x(card, 3, 0);
+    lv_obj_set_style_shadow_offset_y(card, 3, 0);
+    lv_obj_set_style_shadow_color(card, hex(0x000000), 0);
+    lv_obj_set_style_shadow_opa(card, LV_OPA_30, 0);
     
     // === LINKE SEITE: Temperatur-Gauge (Arc) ===
-    int gauge_cx = 80, gauge_cy = card_y + 40, gauge_r = 28;  // 20px nach rechts verschoben (60→80)
+    int gauge_cx = 80, gauge_cy = card_y + 36, gauge_r = 33;  // gauge_r: 28→33 (+5px), cy angepasst
     
     float ist_temp = nz(*r.ist);
     
@@ -1094,26 +1100,26 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     // Speichern für spätere Updates
     ui.floor_room_arc[floor][i] = gauge_arc;
     
-    // IST-Temperatur-Text in der Mitte
+    // IST-Temperatur-Text in der Mitte (weiter nach oben verschoben, damit nicht in Arc schneidet)
     char buf[16];
     snprintf(buf, sizeof buf, "%.1f°", ist_temp);
-    ui.floor_room_ist_label[floor][i] = label(p, font.f20b, FG, gauge_cx, card_y + 32, 50, LV_TEXT_ALIGN_CENTER, buf);
+    ui.floor_room_ist_label[floor][i] = label(p, font.f20b, FG, gauge_cx, card_y + 24, 50, LV_TEXT_ALIGN_CENTER, buf);
     
-    label(p, font.f10b, MUTED, gauge_cx, card_y + 52, 50, LV_TEXT_ALIGN_CENTER, "°C");
+    label(p, font.f10b, MUTED, gauge_cx, card_y + 44, 50, LV_TEXT_ALIGN_CENTER, "°C");
     
     // Skala-Labels: "15" links unten, "25" rechts unten
-    label(p, font.f10b, MUTED, gauge_cx - gauge_r - 8, card_y + 50, 20, LV_TEXT_ALIGN_RIGHT, "15");
-    label(p, font.f10b, MUTED, gauge_cx + gauge_r + 8, card_y + 50, 20, LV_TEXT_ALIGN_LEFT, "25");
+    label(p, font.f10b, MUTED, gauge_cx - gauge_r - 8, card_y + 42, 20, LV_TEXT_ALIGN_RIGHT, "15");
+    label(p, font.f10b, MUTED, gauge_cx + gauge_r + 8, card_y + 42, 20, LV_TEXT_ALIGN_LEFT, "25");
     
     // === MITTE: Raum-Name und SOLL-Temperatur ===
     int mid_x = 150;
-    label(p, font.f20b, FG, mid_x, card_y + 15, 150, LV_TEXT_ALIGN_LEFT, r.name);
+    label(p, font.f20b, FG, mid_x, card_y + 8, 150, LV_TEXT_ALIGN_LEFT, r.name);
     
     snprintf(buf, sizeof buf, "%.1f° Soll", nz(*r.soll));
-    ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, mid_x, card_y + 42, 150, LV_TEXT_ALIGN_LEFT, buf);
+    ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, mid_x, card_y + 36, 150, LV_TEXT_ALIGN_LEFT, buf);
     
     // === RECHTE SEITE: Status-Button ===
-    int btn_x = 370, btn_y = card_y + 40;  // Zentriert in rechter Hälfte, vertikal mittig
+    int btn_x = 370, btn_y = card_y + 36;  // Zentriert in rechter Hälfte, vertikal mittig
     lv_obj_t *status_btn = disc(p, btn_x, btn_y, 20, 0x00AA00);
     label(p, font.f12, FG, btn_x, btn_y - 2, 40, LV_TEXT_ALIGN_CENTER, "●");  // Smaller bullet point
     
