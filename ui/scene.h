@@ -1131,13 +1131,16 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     snprintf(buf, sizeof buf, "%.1f", nz(*r.soll));
     ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, gauge_cx, card_y + 14, 50, LV_TEXT_ALIGN_CENTER, buf);  // 2px tiefer: +12 → +14
     
+    // °C Einheit unten mittig unter IST-Temperatur
+    label(p, font.f12, MUTED, gauge_cx, card_y + 42, 30, LV_TEXT_ALIGN_CENTER, "°C");
+    
     // Skala-Markierungen: 1°C Schritte von 15-25°C (11 Markierungen)
-    // Verlängert um weitere 4px zur Mitte (gauge_r-5 → gauge_r-9) und 3px breit
+    // Verlängert bis zum grauen Arc (gauge_r-8 statt gauge_r-9) und 4px breit (statt 3px)
     for (int temp_step = 0; temp_step <= 10; temp_step++) {
       int angle = (temp_step * 270) / 10;  // 0-270° verteilt auf 10 Schritte
       
-      // Markierung als kleiner Arc (3px breit) - verlängert zur Mitte um insgesamt 8px
-      lv_obj_t *tick_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r - 9, 3, MUTED, LV_OPA_80);  // gauge_r-9, 3px breit
+      // Markierung als kleiner Arc (4px breit) - reicht bis zum grauen Arc
+      lv_obj_t *tick_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r - 8, 4, MUTED, LV_OPA_80);  // gauge_r-8, 4px breit
       arc_span(tick_arc, angle, angle + 2);  // 2° Breite
     }
     
@@ -1145,9 +1148,6 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     // Y-Position: Unterkante Schrift bündig mit Arc-Anfang/Ende (gauge_cy + gauge_r - 2)
     label(p, font.f12, MUTED, gauge_cx - 23, gauge_cy + 20, 30, LV_TEXT_ALIGN_CENTER, "15");
     label(p, font.f12, MUTED, gauge_cx + 23, gauge_cy + 20, 30, LV_TEXT_ALIGN_CENTER, "25");
-    
-    // °C Einheit mittig oben zwischen den Werten (gleiche Font wie Labels)
-    label(p, font.f12, MUTED, gauge_cx, gauge_cy - 25, 30, LV_TEXT_ALIGN_CENTER, "°C");
     
     // === MITTE: Raum-Name mit Floor-Name ===
     int mid_x = 150;
