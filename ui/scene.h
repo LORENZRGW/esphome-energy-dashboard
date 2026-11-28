@@ -2073,11 +2073,12 @@ inline void slow_tick() {
       lv_obj_set_style_border_color(ui.boil_disc, hex(c), 0);
     }
   }
-  bool heating = in.online && nz(in.rod) > cfg.threshold;
+  // Wärmepumpe-Status basierend auf Netzbezug-Leistung
+  bool heating = in.online && nz(in.import_grid_kwh) > cfg.threshold;
   if (heating) {
-    fmt_power(buf, sizeof buf, in.rod);
-  } else if (nz(in.rod_day) > 0.05f) {
-    dashboard::fmt_num(buf, sizeof buf, in.rod_day, 1, " kWh");
+    // Zeige die kW-Wert (wird bereits oben formatiert und angezeigt über ui.boil_temp)
+    // Die Farbe wurde bereits angepasst - kein zusätzlicher Text für boil_rod nötig
+    snprintf(buf, sizeof buf, "");  // leer lassen, da kW bereits bei boil_temp angezeigt
   } else {
     snprintf(buf, sizeof buf, "aus");
   }
