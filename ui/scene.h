@@ -371,6 +371,16 @@ struct UI {
   lv_obj_t *popup_room_labels[4];       // 4 Raum-Einträge
   lv_obj_t *popup_back_btn = nullptr;   // "← Zurück" Button
   int popup_active_floor = -1;          // -1 = kein Popup, 0=UG, 1=EG, 2=OG, 3=DG
+  
+  // Floor-Screens (Seite 4-7): Raumtemperaturen mit Gauges
+  // Struktur: floor_room_arc[floor][room] = Arc-Gauge für IST-Wert
+  // floor_room_ist_label[floor][room] = Label für IST-Temperaturtext
+  // floor_room_soll_label[floor][room] = Label für SOLL-Temperaturtext
+  lv_obj_t *floor_room_arc[4][4];       // 4 Floors × 4 Räume, Gauge Arcs
+  lv_obj_t *floor_room_ist_label[4][4]; // IST-Temperatur Text
+  lv_obj_t *floor_room_soll_label[4][4]; // SOLL-Temperatur Text
+  lv_obj_t *floor_room_ist[4][4];       // Keep for compatibility
+  lv_obj_t *floor_room_soll[4][4];      // Keep for compatibility
 };
 inline UI ui;
 
@@ -432,7 +442,15 @@ struct TemperatureHistory {
   int8_t waepu_vl[144];      // WÄRMEPUMPE VL
   int8_t outdoor[144];       // Außentemperatur
   int8_t ug_bad[144];        // UG Bad ist
+  int8_t ug_basteln[144];    // UG Basteln ist
+  int8_t ug_gaste[144];      // UG Gäste ist
+  int8_t ug_schlafen[144];   // UG Schlafen ist
   int8_t eg_wohnen[144];     // EG Wohnen ist
+  int8_t eg_wc[144];         // EG WC ist
+  int8_t og_ankleide[144];   // OG Ankleide ist
+  int8_t og_bad[144];        // OG Bad ist
+  int8_t og_buro[144];       // OG Büro ist
+  int8_t og_schlafen[144];   // OG Schlafen ist
   int8_t dg_beratung[144];   // DG Beratung ist
   uint8_t valid[144];        // Gültig-Flag
   uint8_t zoom = 0;          // 0=36h, 1=12h, 2=4h (für zukünftige Zoom-Funktion)
@@ -465,12 +483,30 @@ inline void temp_hist_sample() {
   }
   int slot = (now_minutes() / 15) % 144;
   if (temp_hist_slot >= 0 && slot != temp_hist_slot) {
+    // System-Temperaturen
     temp_hist.boiler[temp_hist_slot] = (int8_t) std::clamp(nz(in.boiler_temp), -50.0f, 100.0f);
     temp_hist.waepu_vl[temp_hist_slot] = (int8_t) std::clamp(nz(in.waepu_vl_temp), -50.0f, 100.0f);
     temp_hist.outdoor[temp_hist_slot] = (int8_t) std::clamp(nz(in.outdoor_temp), -50.0f, 100.0f);
+    
+    // UG (4 Räume)
     temp_hist.ug_bad[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_ug_bad_ist), -50.0f, 100.0f);
+    temp_hist.ug_basteln[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_ug_basteln_ist), -50.0f, 100.0f);
+    temp_hist.ug_gaste[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_ug_gaste_ist), -50.0f, 100.0f);
+    temp_hist.ug_schlafen[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_ug_schlafen_ist), -50.0f, 100.0f);
+    
+    // EG (2 Räume)
     temp_hist.eg_wohnen[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_eg_wohnen_ist), -50.0f, 100.0f);
+    temp_hist.eg_wc[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_eg_wc_ist), -50.0f, 100.0f);
+    
+    // OG (4 Räume)
+    temp_hist.og_ankleide[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_og_ankleide_ist), -50.0f, 100.0f);
+    temp_hist.og_bad[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_og_bad_ist), -50.0f, 100.0f);
+    temp_hist.og_buro[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_og_buro_ist), -50.0f, 100.0f);
+    temp_hist.og_schlafen[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_og_schlafen_ist), -50.0f, 100.0f);
+    
+    // DG (1 Raum)
     temp_hist.dg_beratung[temp_hist_slot] = (int8_t) std::clamp(nz(in.climate_dg_beratung_ist), -50.0f, 100.0f);
+    
     temp_hist.valid[temp_hist_slot] = 1;
     temp_hist_pref.save(&temp_hist);
   }
@@ -946,26 +982,19 @@ inline void build_page3(lv_obj_t *p) {
   }
 }
 
-// Floor-Screens: Raumlisten für UG, EG, OG, DG
+// Floor-Screens: Raumlisten mit Card-Layout und Temperatur-Gauges
 inline void build_floor_screen(lv_obj_t *p, int floor) {
   const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
   int room_counts[4] = {4, 2, 4, 1};
   
-  // Floor-Name als Titel
+  // Floor-Name als Titel oben links
   label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, floor_names[floor]);
   
   // Back-Button oben rechts
   lv_obj_t *back_btn = rounded_btn(p, 410, 14, 50, 36, "← Zurück", FAINT);
-  
-  // Back-Button Handler - zurück zu Seite 3 (Temperature)
   lv_obj_add_event_cb(back_btn, back_btn_event_handler, LV_EVENT_RELEASED, nullptr);
   
-  // Tabellen-Header
-  label(p, font.f12, MUTED, 22, 60, 150, LV_TEXT_ALIGN_LEFT, "Raum");
-  label(p, font.f12, MUTED, 200, 60, 50, LV_TEXT_ALIGN_CENTER, "IST");
-  label(p, font.f12, MUTED, 260, 60, 50, LV_TEXT_ALIGN_CENTER, "SOLL");
-  
-  // Raum-Namen und Temperaturen (später dynamisch aktualisieren)
+  // Raum-Daten
   struct RoomData {
     const char *name;
     float *ist;
@@ -975,52 +1004,109 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
   RoomData rooms[4][4] = {
     // UG (4 Räume)
     {
-      {"UG Bad", &in.climate_ug_bad_ist, &in.climate_ug_bad_soll},
-      {"UG Basteln", &in.climate_ug_basteln_ist, &in.climate_ug_basteln_soll},
-      {"UG Gäste", &in.climate_ug_gaste_ist, &in.climate_ug_gaste_soll},
-      {"UG Schlafen", &in.climate_ug_schlafen_ist, &in.climate_ug_schlafen_soll}
+      {"Bad", &in.climate_ug_bad_ist, &in.climate_ug_bad_soll},
+      {"Basteln", &in.climate_ug_basteln_ist, &in.climate_ug_basteln_soll},
+      {"Gäste", &in.climate_ug_gaste_ist, &in.climate_ug_gaste_soll},
+      {"Schlafen", &in.climate_ug_schlafen_ist, &in.climate_ug_schlafen_soll}
     },
     // EG (2 Räume)
     {
-      {"EG Wohnen", &in.climate_eg_wohnen_ist, &in.climate_eg_wohnen_soll},
-      {"EG WC", &in.climate_eg_wc_ist, &in.climate_eg_wc_soll},
+      {"Wohnen", &in.climate_eg_wohnen_ist, &in.climate_eg_wohnen_soll},
+      {"WC", &in.climate_eg_wc_ist, &in.climate_eg_wc_soll},
       {nullptr, nullptr, nullptr},
       {nullptr, nullptr, nullptr}
     },
     // OG (4 Räume)
     {
-      {"OG Ankleide", &in.climate_og_ankleide_ist, &in.climate_og_ankleide_soll},
-      {"OG Bad", &in.climate_og_bad_ist, &in.climate_og_bad_soll},
-      {"OG Büro", &in.climate_og_buro_ist, &in.climate_og_buro_soll},
-      {"OG Schlafen", &in.climate_og_schlafen_ist, &in.climate_og_schlafen_soll}
+      {"Ankleide", &in.climate_og_ankleide_ist, &in.climate_og_ankleide_soll},
+      {"Bad", &in.climate_og_bad_ist, &in.climate_og_bad_soll},
+      {"Büro", &in.climate_og_buro_ist, &in.climate_og_buro_soll},
+      {"Schlafen", &in.climate_og_schlafen_ist, &in.climate_og_schlafen_soll}
     },
     // DG (1 Raum)
     {
-      {"DG Beratung", &in.climate_dg_beratung_ist, &in.climate_dg_beratung_soll},
+      {"Beratung", &in.climate_dg_beratung_ist, &in.climate_dg_beratung_soll},
       {nullptr, nullptr, nullptr},
       {nullptr, nullptr, nullptr},
       {nullptr, nullptr, nullptr}
     }
   };
   
-  // Raum-Einträge
+  // Raum-Karten mit Gauges
   int room_count = room_counts[floor];
   for (int i = 0; i < room_count; i++) {
-    int y = 90 + i * 50;
-    RoomData &r = rooms[floor][i];
+    int card_y = 70 + i * 90;
     
+    RoomData &r = rooms[floor][i];
     if (!r.name) break;
     
-    // Raum-Name
-    label(p, font.f12, FG, 22, y, 150, LV_TEXT_ALIGN_LEFT, r.name);
+    // Card-Box mit abgerundeten Ecken
+    lv_obj_t *card = box(p, 22, card_y, 416, 80);
+    lv_obj_set_style_bg_color(card, hex(DISC), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card, 12, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_border_color(card, hex(FAINT), 0);
     
-    // IST und SOLL (werden später in update Funktion aktualisiert)
-    char buf[32];
-    snprintf(buf, sizeof buf, "%.1f°", nz(*r.ist));
-    label(p, font.f12, FG, 200, y, 50, LV_TEXT_ALIGN_CENTER, buf);
+    // === LINKE SEITE: Temperatur-Gauge (Arc) ===
+    int gauge_cx = 60, gauge_cy = card_y + 40, gauge_r = 28;
     
-    snprintf(buf, sizeof buf, "%.1f°", nz(*r.soll));
-    label(p, font.f12, FG, 260, y, 50, LV_TEXT_ALIGN_CENTER, buf);
+    float ist_temp = nz(*r.ist);
+    
+    // Farbkodierung für Gauge-Arc
+    uint32_t gauge_color = C_HOME;  // Grün als Default
+    if (ist_temp < 18.0f)
+      gauge_color = 0x33D6FF;  // Cyan - zu kalt
+    else if (ist_temp > 22.0f)
+      gauge_color = 0xFFA500;  // Orange - zu warm
+    
+    // Hintergrund-Arc (volle Skala 0-360°, grau)
+    lv_obj_t *bg_arc = arc(p, gauge_cx, gauge_cy, gauge_r, 4, FAINT, LV_OPA_30);
+    
+    // Gauge-Arc mit Temperaturwert (von 15 bis 25°C mapped auf 0-360°)
+    int arc_start = 0;
+    int arc_end = (int) std::clamp((ist_temp - 15.0f) / 10.0f * 360.0f, 0.0f, 360.0f);
+    lv_obj_t *gauge_arc = arc(p, gauge_cx, gauge_cy, gauge_r, 6, gauge_color, LV_OPA_COVER);
+    arc_span(gauge_arc, arc_start, arc_end);
+    
+    // Speichern für spätere Updates
+    ui.floor_room_arc[floor][i] = gauge_arc;
+    
+    // IST-Temperatur-Text in der Mitte
+    char buf[16];
+    snprintf(buf, sizeof buf, "%.1f°", ist_temp);
+    ui.floor_room_ist_label[floor][i] = label(p, font.f20b, FG, gauge_cx, card_y + 32, 50, LV_TEXT_ALIGN_CENTER, buf);
+    
+    label(p, font.f10b, MUTED, gauge_cx, card_y + 52, 50, LV_TEXT_ALIGN_CENTER, "°C");
+    
+    // Skala-Labels
+    label(p, font.f10b, MUTED, gauge_cx - gauge_r - 5, card_y + 38, 20, LV_TEXT_ALIGN_RIGHT, "15");
+    label(p, font.f10b, MUTED, gauge_cx + gauge_r + 5, card_y + 38, 20, LV_TEXT_ALIGN_LEFT, "25");
+    
+    // === MITTE: Raum-Name und SOLL-Temperatur ===
+    int mid_x = 150;
+    label(p, font.f20b, FG, mid_x, card_y + 15, 150, LV_TEXT_ALIGN_LEFT, r.name);
+    
+    snprintf(buf, sizeof buf, "%.1f° Soll", nz(*r.soll));
+    ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, mid_x, card_y + 42, 150, LV_TEXT_ALIGN_LEFT, buf);
+    
+    // === RECHTE SEITE: Status-Button ===
+    int btn_x = 350, btn_y = card_y + 15;
+    lv_obj_t *status_btn = disc(p, btn_x, btn_y, 20, 0x00AA00);
+    label(p, font.f20b, FG, btn_x, btn_y - 2, 40, LV_TEXT_ALIGN_CENTER, "⊙");
+    
+    // Speichern für Kompatibilität
+    ui.floor_room_ist[floor][i] = gauge_arc;
+    ui.floor_room_soll[floor][i] = ui.floor_room_soll_label[floor][i];
+  }
+  
+  // Restliche Slots auf nullptr setzen
+  for (int i = room_count; i < 4; i++) {
+    ui.floor_room_arc[floor][i] = nullptr;
+    ui.floor_room_ist_label[floor][i] = nullptr;
+    ui.floor_room_soll_label[floor][i] = nullptr;
+    ui.floor_room_ist[floor][i] = nullptr;
+    ui.floor_room_soll[floor][i] = nullptr;
   }
 }
 
@@ -1744,6 +1830,72 @@ inline void update_dots() {
 
 inline void slow_tick();
 
+// Update Floor-Screens: Raumtemperaturen aktualisieren
+inline void update_floor_screens() {
+  // Raum-Daten: Floor index, Raum index, IST-Wert pointer, SOLL-Wert pointer
+  struct FloorRoomData {
+    int floor;
+    int room;
+    float *ist;
+    float *soll;
+  };
+  
+  FloorRoomData rooms[] = {
+    // UG (4 Räume)
+    {0, 0, &in.climate_ug_bad_ist, &in.climate_ug_bad_soll},
+    {0, 1, &in.climate_ug_basteln_ist, &in.climate_ug_basteln_soll},
+    {0, 2, &in.climate_ug_gaste_ist, &in.climate_ug_gaste_soll},
+    {0, 3, &in.climate_ug_schlafen_ist, &in.climate_ug_schlafen_soll},
+    // EG (2 Räume)
+    {1, 0, &in.climate_eg_wohnen_ist, &in.climate_eg_wohnen_soll},
+    {1, 1, &in.climate_eg_wc_ist, &in.climate_eg_wc_soll},
+    // OG (4 Räume)
+    {2, 0, &in.climate_og_ankleide_ist, &in.climate_og_ankleide_soll},
+    {2, 1, &in.climate_og_bad_ist, &in.climate_og_bad_soll},
+    {2, 2, &in.climate_og_buro_ist, &in.climate_og_buro_soll},
+    {2, 3, &in.climate_og_schlafen_ist, &in.climate_og_schlafen_soll},
+    // DG (1 Raum)
+    {3, 0, &in.climate_dg_beratung_ist, &in.climate_dg_beratung_soll}
+  };
+  
+  char buf[32];
+  for (const auto &r : rooms) {
+    float ist_temp = nz(*r.ist);
+    float soll_temp = nz(*r.soll);
+    
+    // Update IST-Temperatur Text-Label
+    if (ui.floor_room_ist_label[r.floor][r.room]) {
+      snprintf(buf, sizeof buf, "%.1f°", ist_temp);
+      set_text(ui.floor_room_ist_label[r.floor][r.room], buf);
+    }
+    
+    // Update SOLL-Temperatur Text-Label
+    if (ui.floor_room_soll_label[r.floor][r.room]) {
+      snprintf(buf, sizeof buf, "%.1f° Soll", soll_temp);
+      set_text(ui.floor_room_soll_label[r.floor][r.room], buf);
+    }
+    
+    // Update Gauge-Arc basierend auf IST-Temperatur
+    if (ui.floor_room_arc[r.floor][r.room]) {
+      lv_obj_t *gauge_arc = ui.floor_room_arc[r.floor][r.room];
+      
+      // Farbkodierung für Gauge-Arc
+      uint32_t gauge_color = C_HOME;  // Grün als Default
+      if (ist_temp < 18.0f)
+        gauge_color = 0x33D6FF;  // Cyan - zu kalt
+      else if (ist_temp > 22.0f)
+        gauge_color = 0xFFA500;  // Orange - zu warm
+      
+      lv_obj_set_style_arc_color(gauge_arc, hex(gauge_color), LV_PART_INDICATOR);
+      
+      // Gauge-Arc-Winkel: (ist_temp - 15) / 10 * 360 Grad
+      int arc_start = 0;
+      int arc_end = (int) std::clamp((ist_temp - 15.0f) / 10.0f * 360.0f, 0.0f, 360.0f);
+      arc_span(gauge_arc, arc_start, arc_end);
+    }
+  }
+}
+
 // Nach einem Seitenwechsel (Tippen): Punkte und Seite 2/3 sofort aktualisieren
 inline void on_page_change() { slow_tick(); }
 
@@ -1753,6 +1905,7 @@ inline void slow_tick() {
   temp_hist_sample();
   fps_update();
   update_dots();
+  update_floor_screens();  // Raumtemperaturen auf Floor-Screens aktualisieren
   // Langsame Glättung der Akku-Leistung für die Prognose (~2 min)
   shown.bat_slow += (nz(in.bat) - shown.bat_slow) * 0.02f;
   if (lv_screen_active() == ui.page2) {
