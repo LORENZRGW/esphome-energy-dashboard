@@ -2032,7 +2032,7 @@ inline void slow_tick() {
   else
     set_visible(ui.pv_ring, false);
 
-  // Netz: Richtung und Tageswerte
+  // Netz: Richtung und Tageswerte (neue SH5-Sensoren)
   float grid = nz(in.grid);
   bool imp_now = in.online && grid > cfg.threshold, exp_now = in.online && grid < -cfg.threshold;
   uint32_t gc = imp_now ? C_GRID : exp_now ? C_EXP : FAINT;
@@ -2040,9 +2040,10 @@ inline void slow_tick() {
   lv_obj_set_style_text_color(ui.grid_state, hex(gc), 0);
   lv_obj_set_style_text_color(ui.grid_icon, hex(gc), 0);
   lv_obj_set_style_border_color(ui.grid_disc, hex(gc), 0);
-  dashboard::fmt_num(buf, sizeof buf, imp, 1, "");
+  // Nutze neue Grid-Tageswerte aus SH5-System
+  dashboard::fmt_num(buf, sizeof buf, nz(in.grid_imported_day), 1, "");
   set_text(ui.grid_in, buf);
-  dashboard::fmt_num(buf, sizeof buf, exp, 1, " kWh");
+  dashboard::fmt_num(buf, sizeof buf, nz(in.grid_exported_day), 1, " kWh");
   set_text(ui.grid_out, buf);
 
   // Akku-Prognose
