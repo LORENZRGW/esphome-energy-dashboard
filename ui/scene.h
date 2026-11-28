@@ -233,14 +233,14 @@ inline void arc_span(lv_obj_t *a, int start, int end) {
     lv_arc_set_angles(a, start, end);
 }
 
-// Create a 270° Gauge Arc (from 7:30 to 4:30, bottom-left to bottom-right)
+// Create a 270° Gauge Arc (from 10:30 to 1:30, left to right)
 inline lv_obj_t *create_gauge_arc(lv_obj_t *parent, int cx, int cy, int r, int width, uint32_t col, lv_opa_t opa) {
   lv_obj_t *a = lv_arc_create(parent);
   lv_obj_remove_style_all(a);
   lv_obj_set_pos(a, cx - r, cy - r);
   lv_obj_set_size(a, 2 * r, 2 * r);
   lv_obj_remove_flag(a, LV_OBJ_FLAG_CLICKABLE);
-  lv_arc_set_rotation(a, 225);  // Rotation: 225° = Start bei 7:30 Uhr
+  lv_arc_set_rotation(a, 315);  // Rotation: 315° = Start bei 10:30 Uhr
   lv_arc_set_bg_angles(a, 0, 270);  // Skala: 270° (nicht volle 360°)
   lv_arc_set_angles(a, 0, 0);
   lv_obj_set_style_arc_width(a, width, LV_PART_MAIN);
@@ -1068,7 +1068,7 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     lv_obj_set_style_border_color(card, hex(FAINT), 0);
     
     // === LINKE SEITE: Temperatur-Gauge (Arc) ===
-    int gauge_cx = 60, gauge_cy = card_y + 40, gauge_r = 28;
+    int gauge_cx = 80, gauge_cy = card_y + 40, gauge_r = 28;  // 20px nach rechts verschoben (60→80)
     
     float ist_temp = nz(*r.ist);
     
@@ -1078,6 +1078,9 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
       gauge_color = 0x33D6FF;  // Cyan - zu kalt
     else if (ist_temp > 22.0f)
       gauge_color = 0xFFA500;  // Orange - zu warm
+    
+    // Glow-Hintergrund (voller Bereich, sehr helles grau zur Referenz)
+    lv_obj_t *glow_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r, 8, 0x444444, LV_OPA_10);
     
     // Hintergrund-Arc (volle Skala 15-25°C, grau, 270°)
     lv_obj_t *bg_arc = create_gauge_arc(p, gauge_cx, gauge_cy, gauge_r, 4, FAINT, LV_OPA_30);
@@ -1110,9 +1113,9 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, mid_x, card_y + 42, 150, LV_TEXT_ALIGN_LEFT, buf);
     
     // === RECHTE SEITE: Status-Button ===
-    int btn_x = 350, btn_y = card_y + 15;
+    int btn_x = 370, btn_y = card_y + 40;  // Zentriert in rechter Hälfte, vertikal mittig
     lv_obj_t *status_btn = disc(p, btn_x, btn_y, 20, 0x00AA00);
-    label(p, font.f20b, FG, btn_x, btn_y - 2, 40, LV_TEXT_ALIGN_CENTER, "⊙");
+    label(p, font.f16, FG, btn_x, btn_y - 2, 40, LV_TEXT_ALIGN_CENTER, "●");  // Bullet point statt ⊙
     
     // Speichern für Kompatibilität
     ui.floor_room_ist[floor][i] = gauge_arc;
