@@ -700,21 +700,22 @@ inline void build_nodes(lv_obj_t *p) {
     ui.home_val = label(ui.g_home, font.f36b, FG, n.x, n.y - 19, 130, LV_TEXT_ALIGN_CENTER, "--");  // f32b→f36b, w 116→130
     ui.home_aut = label(ui.g_home, font.f14, MUTED, n.x, n.y + 22, 110, LV_TEXT_ALIGN_CENTER, "");  // f12→f14, y +18→+22, w 100→110
   }
-  // Akku: Scheibe, Welle (hinten/vorne), Bläschen, Maske, Ring, Text
-  ui.g_bat = box(p, N_BAT.x - 56, N_BAT.y - 56, 112, 112);  // 48→56, 96→112 für r=54
+  // Akku (vereinheitlichte Struktur)
+  ui.g_bat = box(p, 0, 0, 480, 480);
   {
-    disc(ui.g_bat, 56, 56, 54, DISC);  // 48,48,46 → 56,56,54
-    ui.bat_wave_back = image(ui.g_bat, img.wave_back, 0, 112);  // 96→112
-    ui.bat_wave_front = image(ui.g_bat, img.wave_front, 0, 112);  // 96→112
+    auto n = N_BAT;
+    disc(ui.g_bat, n.x, n.y, n.r, DISC);
+    ui.bat_wave_back = image(ui.g_bat, img.wave_back, n.x - 56, n.y - 56 + 112);  // Positionierung für volle Größe
+    ui.bat_wave_front = image(ui.g_bat, img.wave_front, n.x - 56, n.y - 56 + 112);  // Positionierung für volle Größe
     for (auto &b : ui.bubbles) {
       b = disc(ui.g_bat, 0, 0, 2, 0xFFDCEB, 140);
       lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
     }
-    image(ui.g_bat, img.bat_mask, 0, 0);
-    ui.bat_ring = disc(ui.g_bat, 56, 56, 54, 0, LV_OPA_TRANSP);  // 48,48,46 → 56,56,54
+    image(ui.g_bat, img.bat_mask, n.x - 56, n.y - 56);  // Maske für Clipping
+    ui.bat_ring = disc(ui.g_bat, n.x, n.y, n.r, 0, LV_OPA_TRANSP);
     ring_border(ui.bat_ring, C_BAT, 140, 2);
-    ui.bat_soc = label(ui.g_bat, font.f28b, FG, 56, 26, 100, LV_TEXT_ALIGN_CENTER, "--");  // f24b→f28b, 48→56, y 24→26, w 90→100
-    ui.bat_pow = label(ui.g_bat, font.f14, 0xFFD1E4, 56, 58, 100, LV_TEXT_ALIGN_CENTER, "AKKU");  // f12→f14, 48→56, y 52→58, w 90→100
+    ui.bat_soc = label(ui.g_bat, font.f28b, FG, n.x, n.y - 30, 100, LV_TEXT_ALIGN_CENTER, "--");  // f24b→f28b, w 90→100
+    ui.bat_pow = label(ui.g_bat, font.f14, 0xFFD1E4, n.x, n.y + 2, 100, LV_TEXT_ALIGN_CENTER, "AKKU");  // f12→f14, w 90→100
   }
   ui.bat_eta = label(p, font.f14, MUTED, N_BAT.x - 2, N_BAT.y + N_BAT.r + 11, 130, LV_TEXT_ALIGN_CENTER, "");  // f12→f14, y +9→+11, w 120→130
   // Warmwasser / Wärmepumpe
@@ -1479,24 +1480,34 @@ inline void step_battery(float dt) {
   bool full = soc >= 99.5f;
   wave_front = fmodf(wave_front + dt * (full ? 6 : 15), 48);
   wave_back = fmodf(wave_back + dt * (full ? 4 : 9), 64);
-  // Wasserstand: Kreis r = 51 um (56, 56) - angepasst an neuen Akku-Radius 54
-  int level = 56 + 51 - (int) lroundf(102 * soc / 100);
-  set_pos(ui.bat_wave_back, 5 - 64 + (int) wave_back, level - 4);
-  set_pos(ui.bat_wave_front, 5 - (int) wave_front, level - 3);
+  
+  // Wasserstand: Kreis r = 54 um N_BAT mit angepasster Höhenberechnung
+  int center_x = N_BAT.x;
+  int center_y = N_BAT.y;
+  int radius = 54;
+  int level = center_y + radius - (int) lroundf(2 * radius * soc / 100);
+  
+  // Wave-Position relativ zu N_BAT - 56 (da Wellen 112px groß sind)
+  int wave_offset_x = center_x - 56;
+  int wave_offset_y = center_y - 56;
+  
+  set_pos(ui.bat_wave_back, wave_offset_x + 5 - 64 + (int) wave_back, wave_offset_y + 112 + level - 4);
+  set_pos(ui.bat_wave_front, wave_offset_x + 5 - (int) wave_front, wave_offset_y + 112 + level - 3);
+  
   bool charging = shown.bat < -cfg.threshold && in.online;
   static float bub[5] = {0.1f, 0.35f, 0.6f, 0.8f, 0.95f};
   static const float bx[5] = {-26, -11, 4, 17, 30};  // angepasst an größeren Radius
   for (int i = 0; i < 5; i++) {
-    if (!charging || level > 100) {  // 84→100 (neuer max y)
+    if (!charging || level > center_y + radius) {
       set_visible(ui.bubbles[i], false);
       continue;
     }
     bub[i] += dt * (0.3f + 0.08f * i) * (0.6f + std::clamp(-shown.bat / 4000, 0.0f, 1.0f));
     if (bub[i] > 1)
       bub[i] -= 1;
-    int y = 102 - (int) ((102 - level) * bub[i]);  // 86→102
-    float half = sqrtf(std::max(0.0f, 48.0f * 48.0f - (y - 56.0f) * (y - 56.0f)));  // 40→48, 48→56
-    int x = 56 + (int) std::clamp(bx[i], -half + 4, half - 4);  // 48→56
+    int y = center_y + radius - (int) ((2 * radius) * bub[i]);
+    float half = sqrtf(std::max(0.0f, 48.0f * 48.0f - (y - center_y) * (y - center_y)));
+    int x = center_x + (int) std::clamp(bx[i], -half + 4, half - 4);
     set_pos(ui.bubbles[i], x - 2, y - 2);
     set_visible(ui.bubbles[i], y > level + 3);
   }
