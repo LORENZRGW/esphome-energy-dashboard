@@ -726,9 +726,9 @@ inline void build_nodes(lv_obj_t *p) {
     lv_obj_set_style_bg_grad_color(ui.boil_disc, hex(DISC), 0);
     ring_border(ui.boil_disc, C_BOIL, 110, 2);
     
-    // 3 Lüfterblätter als Arcs (r_außen=38, r_innen=32, Breite=5°)
+    // 3 Lüfterblätter als Arcs (r_außen=38, r_innen=27, Breite=11)
     for (int i = 0; i < 3; i++) {
-      ui.fan_blades[i] = create_gauge_arc(ui.g_boil, n.x, n.y, 38, 6, 0x87CEEB, LV_OPA_COVER);  // hellblau/grau
+      ui.fan_blades[i] = create_gauge_arc(ui.g_boil, n.x, n.y, 38, 11, 0x87CEEB, LV_OPA_COVER);  // hellblau/grau
       lv_arc_set_rotation(ui.fan_blades[i], 90);  // Start bei 0° (oben)
       lv_arc_set_bg_angles(ui.fan_blades[i], 0, 360);
       lv_obj_add_flag(ui.fan_blades[i], LV_OBJ_FLAG_HIDDEN);
@@ -1508,15 +1508,15 @@ inline void step_boiler(float dt) {
   // 3-flügeliger Lüfter mit Rotation
   static float rotation = 0;
   if (heating) {
-    // Schnelle Rotation (360°/sec = 1 Umdrehung pro Sekunde)
-    rotation = fmodf(rotation + dt * 360.0f, 360.0f);
+    // Rotation mit 30% Geschwindigkeit (108°/sec = 1/3 Umdrehung pro Sekunde)
+    rotation = fmodf(rotation + dt * 108.0f, 360.0f);
   } else {
     // Wenn nicht aktiv, langsam wieder auf 0 zurückfahren
     rotation *= 0.95f;
   }
   
   // 3 Lüfterblätter als Arcs mit Rotation
-  // Jedes Blatt: 5° breit, 120° Abstand, r_außen=38
+  // Jedes Blatt: 5° breit, 120° Abstand, r_außen=38, r_innen=27
   static const float blade_angles[3] = {0, 120, 240};  // 3 Blätter mit 120° Abstand
   static const int blade_width = 5;  // 5° Breite pro Blatt
   
