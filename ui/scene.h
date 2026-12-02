@@ -363,10 +363,10 @@ struct UI {
   lv_obj_t *clock = nullptr, *date = nullptr, *weekday = nullptr, *money = nullptr, *money_sub = nullptr;
   // Knoten
   lv_obj_t *g_pv = nullptr, *g_grid = nullptr, *g_home = nullptr, *g_bat = nullptr, *g_boil = nullptr, *g_util = nullptr;
-  lv_obj_t *pv_disc, *pv_ring, *pv_val, *pv_day;
+  lv_obj_t *pv_disc, *pv_ring, *pv_icon, *pv_val, *pv_day;
   lv_obj_t *grid_disc, *grid_icon, *grid_val, *grid_state, *grid_in, *grid_out;
-  lv_obj_t *home_mix[3], *home_val, *home_aut;
-  lv_obj_t *bat_wave_back, *bat_wave_front, *bat_ring, *bat_soc, *bat_pow, *bat_eta;
+  lv_obj_t *home_icon, *home_mix[3], *home_val, *home_aut;
+  lv_obj_t *bat_wave_back, *bat_wave_front, *bat_ring, *bat_icon, *bat_soc, *bat_pow, *bat_eta;
   lv_obj_t *bubbles[5];
   lv_obj_t *boil_disc, *boil_temp, *boil_rod, *sparks[4];
   lv_obj_t *fan_blades[3];  // 3 Lüfterblätter als Arcs
