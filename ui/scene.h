@@ -667,7 +667,7 @@ inline void build_nodes(lv_obj_t *p) {
     ui.pv_disc = disc(ui.g_pv, n.x, n.y, n.r, DISC);
     ring_border(ui.pv_disc, C_PV, 50, 2);
     ui.pv_ring = arc(ui.g_pv, n.x, n.y, n.r, 4, C_PV, LV_OPA_COVER);
-    ui.pv_icon = label(ui.g_pv, font.i28, C_PV, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U0000F1A74");  // Sonne (i24→i28, y -38→-42)
+    ui.pv_icon = label(ui.g_pv, font.i28, C_PV, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U000F1A74");  // Sonne (i24→i28, y -38→-42)
     ui.pv_val = label(ui.g_pv, font.f24b, FG, n.x, n.y - 10, 90, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 76→90
     ui.pv_day = label(ui.g_pv, font.f12, MUTED, n.x, n.y + 16, 80, LV_TEXT_ALIGN_CENTER, "");  // f10b→f12, y +14→+16, w 70→80
   }
@@ -677,7 +677,7 @@ inline void build_nodes(lv_obj_t *p) {
     auto n = N_GRID;
     ui.grid_disc = disc(ui.g_grid, n.x, n.y, n.r, DISC);
     ring_border(ui.grid_disc, C_GRID, 120, 2);
-    ui.grid_icon = label(ui.g_grid, font.i24, C_GRID, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U0000F0D3E");  // Blitz
+    ui.grid_icon = label(ui.g_grid, font.i24, C_GRID, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U000F0D3E");  // Blitz
     ui.grid_val = label(ui.g_grid, font.f24b, FG, n.x, n.y - 10, 100, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 88→100
     ui.grid_state = label(ui.g_grid, font.f12, MUTED, n.x, n.y + 16, 100, LV_TEXT_ALIGN_CENTER, "", 1);  // f10b→f12, y +14→+16, w 88→100
     label(ui.g_grid, font.i20_arrows, C_GRID, 14, n.y + n.r + 10, 20, LV_TEXT_ALIGN_LEFT, "\U000F0045");  // i16→i20_arrows, y +8→+10, w 16→20
@@ -696,7 +696,7 @@ inline void build_nodes(lv_obj_t *p) {
     const uint32_t cols[3] = {C_PV, C_BAT, C_GRID};
     for (int i = 0; i < 3; i++)
       ui.home_mix[i] = arc(ui.g_home, n.x, n.y, n.r - 1, 6, cols[i], LV_OPA_COVER);
-    ui.home_icon = label(ui.g_home, font.i28, C_HOME, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U0000F1904");  // Haus (i24→i28, y -38→-42)
+    ui.home_icon = label(ui.g_home, font.i28, C_HOME, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U000F1904");  // Haus (i24→i28, y -38→-42)
     ui.home_val = label(ui.g_home, font.f24b, FG, n.x, n.y - 10, 130, LV_TEXT_ALIGN_CENTER, "--");  // f32b→f24b, y -19→-10, w 116→130
     ui.home_aut = label(ui.g_home, font.f12, MUTED, n.x, n.y + 16, 110, LV_TEXT_ALIGN_CENTER, "");  // f14→f12, y +22→+16, w 100→110
   }
@@ -714,7 +714,7 @@ inline void build_nodes(lv_obj_t *p) {
     image(ui.g_bat, img.bat_mask, n.x - 56, n.y - 56);  // Maske für Clipping
     ui.bat_ring = disc(ui.g_bat, n.x, n.y, n.r, 0, LV_OPA_TRANSP);
     ring_border(ui.bat_ring, C_BAT, 140, 2);
-    ui.bat_icon = label(ui.g_bat, font.i28, C_BAT, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U0000F089F");  // Batterie (i24→i28, y -38→-42)
+    ui.bat_icon = label(ui.g_bat, font.i28, C_BAT, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U000F089F");  // Batterie (i24→i28, y -38→-42)
     ui.bat_soc = label(ui.g_bat, font.f24b, FG, n.x, n.y - 10, 100, LV_TEXT_ALIGN_CENTER, "--");  // f28b→f24b, y -30→-10, w 90→100
     ui.bat_pow = label(ui.g_bat, font.f12, MUTED, n.x, n.y + 16, 100, LV_TEXT_ALIGN_CENTER, "AKKU");  // f14→f12, y 2→+16, w 90→100
   }
@@ -724,8 +724,8 @@ inline void build_nodes(lv_obj_t *p) {
   {
     auto n = N_BOIL;
     
-    // Gehäuse-Rahmen (Quadrat mit Rand)
-    lv_obj_t *housing = box(ui.g_boil, n.x - 70, n.y - 70, 140, 140);  // Quadrat um Knoten
+    // Gehäuse-Rahmen (Quadrat mit Rand) - 70x70 statt 140x140
+    lv_obj_t *housing = box(ui.g_boil, n.x - 35, n.y - 35, 70, 70);  // Quadrat um Knoten
     lv_obj_set_style_radius(housing, 8, 0);  // Leicht abgerundete Ecken
     lv_obj_set_style_bg_color(housing, hex(DISC), 0);  // Hintergrund
     lv_obj_set_style_border_color(housing, hex(C_BOIL), 0);  // Orange Rahmen
@@ -733,13 +733,13 @@ inline void build_nodes(lv_obj_t *p) {
     lv_obj_remove_flag(housing, LV_OBJ_FLAG_CLICKABLE);
     
     // Füße unten links
-    lv_obj_t *foot_left = box(ui.g_boil, n.x - 70 + 8, n.y + 70 + 2, 12, 10);  // Kleines Quadrat
+    lv_obj_t *foot_left = box(ui.g_boil, n.x - 35 + 8, n.y + 35 + 2, 12, 10);  // Kleines Quadrat
     lv_obj_set_style_radius(foot_left, 2, 0);
     lv_obj_set_style_bg_color(foot_left, hex(C_BOIL), 0);  // Orange
     lv_obj_remove_flag(foot_left, LV_OBJ_FLAG_CLICKABLE);
     
     // Füße unten rechts
-    lv_obj_t *foot_right = box(ui.g_boil, n.x + 70 - 20, n.y + 70 + 2, 12, 10);  // Kleines Quadrat
+    lv_obj_t *foot_right = box(ui.g_boil, n.x + 35 - 20, n.y + 35 + 2, 12, 10);  // Kleines Quadrat
     lv_obj_set_style_radius(foot_right, 2, 0);
     lv_obj_set_style_bg_color(foot_right, hex(C_BOIL), 0);  // Orange
     lv_obj_remove_flag(foot_right, LV_OBJ_FLAG_CLICKABLE);
