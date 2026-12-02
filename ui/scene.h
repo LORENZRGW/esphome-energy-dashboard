@@ -724,8 +724,8 @@ inline void build_nodes(lv_obj_t *p) {
   {
     auto n = N_BOIL;
     
-    // Gehäuse-Rahmen (Quadrat mit Rand) - 100x100 (größer als Ring r=40)
-    lv_obj_t *housing = box(ui.g_boil, n.x - 50, n.y - 50, 100, 100);  // Quadrat um Knoten
+    // Gehäuse-Rahmen (Quadrat mit Rand) - 90x90
+    lv_obj_t *housing = box(ui.g_boil, n.x - 45, n.y - 45, 90, 90);  // Quadrat um Knoten
     lv_obj_set_style_radius(housing, 8, 0);  // Leicht abgerundete Ecken
     lv_obj_set_style_bg_color(housing, hex(DISC), 0);  // Hintergrund
     lv_obj_set_style_border_color(housing, hex(C_BOIL), 0);  // Orange Rahmen
@@ -733,13 +733,13 @@ inline void build_nodes(lv_obj_t *p) {
     lv_obj_remove_flag(housing, LV_OBJ_FLAG_CLICKABLE);
     
     // Füße unten links
-    lv_obj_t *foot_left = box(ui.g_boil, n.x - 50 + 8, n.y + 50 + 2, 12, 10);  // Kleines Quadrat
+    lv_obj_t *foot_left = box(ui.g_boil, n.x - 45 + 8, n.y + 45 + 2, 12, 10);  // Kleines Quadrat
     lv_obj_set_style_radius(foot_left, 2, 0);
     lv_obj_set_style_bg_color(foot_left, hex(C_BOIL), 0);  // Orange
     lv_obj_remove_flag(foot_left, LV_OBJ_FLAG_CLICKABLE);
     
     // Füße unten rechts
-    lv_obj_t *foot_right = box(ui.g_boil, n.x + 50 - 20, n.y + 50 + 2, 12, 10);  // Kleines Quadrat
+    lv_obj_t *foot_right = box(ui.g_boil, n.x + 45 - 20, n.y + 45 + 2, 12, 10);  // Kleines Quadrat
     lv_obj_set_style_radius(foot_right, 2, 0);
     lv_obj_set_style_bg_color(foot_right, hex(C_BOIL), 0);  // Orange
     lv_obj_remove_flag(foot_right, LV_OBJ_FLAG_CLICKABLE);
