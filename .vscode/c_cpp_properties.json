@@ -1,0 +1,25 @@
+{
+    "configurations": [
+        {
+            "name": "ESPHome Energy Dashboard",
+            "includePath": [
+                "${workspaceFolder}/.esphome/build/energy-dashboard/managed_components/lvgl__lvgl",
+                "${workspaceFolder}/.esphome/build/energy-dashboard/managed_components/lvgl__lvgl/src",
+                "${workspaceFolder}/.esphome/build/energy-dashboard/src",
+                "${workspaceFolder}/ui",
+                "${workspaceFolder}/.esphome/build/energy-dashboard/managed_components/espressif__mdns"
+            ],
+            "defines": [
+                "LV_INV_BUF_SIZE=128",
+                "ESP32",
+                "ARDUINO_ARCH_ESP32"
+            ],
+            "compilerPath": "/home/belox/.espressif/tools/xtensa-esp32s3-elf/esp-2022r1-11.2.0/xtensa-esp32s3-elf/bin/xtensa-esp32s3-elf-gcc",
+            "cStandard": "c11",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "gcc-x64",
+            "configurationProvider": "ms-vscode.cmake-tools"
+        }
+    ],
+    "version": 4
+}

@@ -369,6 +369,7 @@ struct UI {
   lv_obj_t *bat_wave_back, *bat_wave_front, *bat_ring, *bat_soc, *bat_pow, *bat_eta;
   lv_obj_t *bubbles[5];
   lv_obj_t *boil_disc, *boil_temp, *boil_rod, *sparks[4];
+  lv_obj_t *fan_blades[3];  // 3 Lüfterblätter als Arcs
   lv_obj_t *gas_icon, *gas_val, *water_icon, *water_val;
   // Hinweis
   lv_obj_t *banner = nullptr, *banner_dot = nullptr, *banner_lbl = nullptr;
@@ -724,6 +725,15 @@ inline void build_nodes(lv_obj_t *p) {
     lv_obj_set_style_bg_grad_dir(ui.boil_disc, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_grad_color(ui.boil_disc, hex(DISC), 0);
     ring_border(ui.boil_disc, C_BOIL, 110, 2);
+    
+    // 3 Lüfterblätter als Arcs (r_außen=38, r_innen=32, Breite=5°)
+    for (int i = 0; i < 3; i++) {
+      ui.fan_blades[i] = create_gauge_arc(ui.g_boil, n.x, n.y, 38, 6, 0x87CEEB, LV_OPA_COVER);  // hellblau/grau
+      lv_arc_set_rotation(ui.fan_blades[i], 90);  // Start bei 0° (oben)
+      lv_arc_set_bg_angles(ui.fan_blades[i], 0, 360);
+      lv_obj_add_flag(ui.fan_blades[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    
     for (auto &s : ui.sparks) {
       s = disc(ui.g_boil, 0, 0, 1, 0xFFC878, 200);
       lv_obj_add_flag(s, LV_OBJ_FLAG_HIDDEN);
@@ -1095,7 +1105,7 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     lv_obj_set_style_shadow_opa(card, LV_OPA_60, 0);  // 50%→60%
     
     // === LINKE SEITE: Temperatur-Gauge (Arc) ===
-    int gauge_cx = 80, gauge_cy = card_y + 36, gauge_r = 33;  // gauge_r: 28→33 (+5px), cy angepasst
+    int gauge_cx = 80, gauge_cy = card_y + 40, gauge_r = 37;  // gauge_r: 33→37 (+4px vom Durchmesser), cy: +4px nach unten
     
     float ist_temp = nz(*r.ist);
     
@@ -1122,9 +1132,9 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     // Speichern für spätere Updates
     ui.floor_room_arc[floor][i] = gauge_arc;
     
-    // SOLL-Temperatur oben mittig über Arc (kleiner Font)
+    // SOLL-Temperatur oben mittig über Arc (kleiner Font) - 8px nach unten
     snprintf(buf, sizeof buf, "%.1f", nz(*r.soll));
-    ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, gauge_cx, card_y + 8, 50, LV_TEXT_ALIGN_CENTER, buf);
+    ui.floor_room_soll_label[floor][i] = label(p, font.f12, MUTED, gauge_cx, card_y + 16, 50, LV_TEXT_ALIGN_CENTER, buf);
     
     // IST-Temperatur-Text im Arc (ohne Einheit, ohne °)
     snprintf(buf, sizeof buf, "%.1f", ist_temp);
@@ -1140,13 +1150,13 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
       arc_span(tick_arc, angle, angle + 2);  // 2° Breite
     }
     
-    // Skala-Labels und Einheit unten um den Arc herum
+    // Skala-Labels und Einheit unten um den Arc herum - nach außen verschoben
     // Links: 15
-    label(p, font.f12, MUTED, gauge_cx - 28, gauge_cy + 20, 20, LV_TEXT_ALIGN_CENTER, "15");
+    label(p, font.f12, MUTED, gauge_cx - 36, gauge_cy + 20, 20, LV_TEXT_ALIGN_CENTER, "15");
     // Mitte unten: °C (unterhalb IST-Temperatur)
     label(p, font.f12, MUTED, gauge_cx, gauge_cy + 20, 20, LV_TEXT_ALIGN_CENTER, "°C");
     // Rechts: 25
-    label(p, font.f12, MUTED, gauge_cx + 28, gauge_cy + 20, 20, LV_TEXT_ALIGN_CENTER, "25");
+    label(p, font.f12, MUTED, gauge_cx + 36, gauge_cy + 20, 20, LV_TEXT_ALIGN_CENTER, "25");
     
     // === MITTE: Raum-Name mit Floor-Name ===
     int mid_x = 150;
@@ -1494,19 +1504,35 @@ inline void step_battery(float dt) {
 
 inline void step_boiler(float dt) {
   bool heating = shown.rod > 200 && in.online;  // WP: > 200 W zum Aktivieren
-  static float sp[4] = {0.1f, 0.4f, 0.65f, 0.9f};
-  static const int sx[4] = {-10, -3, 5, 11};
-  for (int i = 0; i < 4; i++) {
-    if (!heating) {
-      set_visible(ui.sparks[i], false);
-      continue;
-    }
-    sp[i] += dt * (0.45f + 0.1f * i);
-    if (sp[i] > 1)
-      sp[i] -= 1;
-    int y = N_BOIL.y + 18 - (int) (sp[i] * 34);
-    set_pos(ui.sparks[i], N_BOIL.x + sx[i] - 1, y - 1);
-    set_visible(ui.sparks[i], sp[i] < 0.92f);
+  
+  // 3-flügeliger Lüfter mit Rotation
+  static float rotation = 0;
+  if (heating) {
+    // Schnelle Rotation (360°/sec = 1 Umdrehung pro Sekunde)
+    rotation = fmodf(rotation + dt * 360.0f, 360.0f);
+  } else {
+    // Wenn nicht aktiv, langsam wieder auf 0 zurückfahren
+    rotation *= 0.95f;
+  }
+  
+  // 3 Lüfterblätter als Arcs mit Rotation
+  // Jedes Blatt: 5° breit, 120° Abstand, r_außen=38
+  static const float blade_angles[3] = {0, 120, 240};  // 3 Blätter mit 120° Abstand
+  static const int blade_width = 5;  // 5° Breite pro Blatt
+  
+  for (int i = 0; i < 3; i++) {
+    float angle_start = blade_angles[i] + rotation;
+    int arc_start = (int)angle_start;
+    int arc_end = arc_start + blade_width;
+    
+    // Arc-Rotation: 90° bedeutet, dass 0° oben ist
+    arc_span(ui.fan_blades[i], arc_start, arc_end);
+    set_visible(ui.fan_blades[i], heating);
+  }
+  
+  // Alte Sparks verstecken (bleiben vorerst für Kompatibilität)
+  for (auto &s : ui.sparks) {
+    lv_obj_add_flag(s, LV_OBJ_FLAG_HIDDEN);
   }
 }
 
