@@ -122,7 +122,7 @@ esphome:
         - lambda: |-
             dash::font = {id(font_36b)->get_lv_font(), id(font_32b)->get_lv_font(), id(font_28b)->get_lv_font(), id(font_24b)->get_lv_font(), id(font_20b)->get_lv_font(),
                           id(font_16)->get_lv_font(), id(font_14)->get_lv_font(), id(font_12)->get_lv_font(), id(font_10b)->get_lv_font(),
-                          id(icons_24)->get_lv_font(), id(icons_20)->get_lv_font(), id(icons_20_arrows)->get_lv_font(), id(icons_16)->get_lv_font()};
+                          id(icons_28)->get_lv_font(), id(icons_24)->get_lv_font(), id(icons_20)->get_lv_font(), id(icons_20_arrows)->get_lv_font(), id(icons_16)->get_lv_font()};
             dash::img.dot[dash::D_PV] = id(img_dot_pv)->get_lv_image_dsc();
             dash::img.dot[dash::D_GRID] = id(img_dot_grid)->get_lv_image_dsc();
             dash::img.dot[dash::D_EXP] = id(img_dot_exp)->get_lv_image_dsc();

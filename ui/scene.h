@@ -122,7 +122,7 @@ inline std::function<esphome::ESPTime()> now_fn;
 inline int demo_minutes = -1;
 
 struct Fonts {
-  const lv_font_t *f36b, *f32b, *f28b, *f24b, *f20b, *f16, *f14, *f12, *f10b, *i24, *i20, *i20_arrows, *i16;
+  const lv_font_t *f36b, *f32b, *f28b, *f24b, *f20b, *f16, *f14, *f12, *f10b, *i28, *i24, *i20, *i20_arrows, *i16;
 };
 inline Fonts font{};
 
@@ -667,7 +667,7 @@ inline void build_nodes(lv_obj_t *p) {
     ui.pv_disc = disc(ui.g_pv, n.x, n.y, n.r, DISC);
     ring_border(ui.pv_disc, C_PV, 50, 2);
     ui.pv_ring = arc(ui.g_pv, n.x, n.y, n.r, 4, C_PV, LV_OPA_COVER);
-    ui.pv_icon = label(ui.g_pv, font.i24, C_PV, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U0000F1A74");  // Sonne
+    ui.pv_icon = label(ui.g_pv, font.i28, C_PV, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U0000F1A74");  // Sonne (i24→i28, y -38→-42)
     ui.pv_val = label(ui.g_pv, font.f24b, FG, n.x, n.y - 10, 90, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 76→90
     ui.pv_day = label(ui.g_pv, font.f12, MUTED, n.x, n.y + 16, 80, LV_TEXT_ALIGN_CENTER, "");  // f10b→f12, y +14→+16, w 70→80
   }
@@ -696,7 +696,7 @@ inline void build_nodes(lv_obj_t *p) {
     const uint32_t cols[3] = {C_PV, C_BAT, C_GRID};
     for (int i = 0; i < 3; i++)
       ui.home_mix[i] = arc(ui.g_home, n.x, n.y, n.r - 1, 6, cols[i], LV_OPA_COVER);
-    ui.home_icon = label(ui.g_home, font.i24, C_HOME, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U0000F1904");  // Haus
+    ui.home_icon = label(ui.g_home, font.i28, C_HOME, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U0000F1904");  // Haus (i24→i28, y -38→-42)
     ui.home_val = label(ui.g_home, font.f24b, FG, n.x, n.y - 10, 130, LV_TEXT_ALIGN_CENTER, "--");  // f32b→f24b, y -19→-10, w 116→130
     ui.home_aut = label(ui.g_home, font.f12, MUTED, n.x, n.y + 16, 110, LV_TEXT_ALIGN_CENTER, "");  // f14→f12, y +22→+16, w 100→110
   }
@@ -714,7 +714,7 @@ inline void build_nodes(lv_obj_t *p) {
     image(ui.g_bat, img.bat_mask, n.x - 56, n.y - 56);  // Maske für Clipping
     ui.bat_ring = disc(ui.g_bat, n.x, n.y, n.r, 0, LV_OPA_TRANSP);
     ring_border(ui.bat_ring, C_BAT, 140, 2);
-    ui.bat_icon = label(ui.g_bat, font.i24, C_BAT, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U0000F089F");  // Batterie
+    ui.bat_icon = label(ui.g_bat, font.i28, C_BAT, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U0000F089F");  // Batterie (i24→i28, y -38→-42)
     ui.bat_soc = label(ui.g_bat, font.f24b, FG, n.x, n.y - 10, 100, LV_TEXT_ALIGN_CENTER, "--");  // f28b→f24b, y -30→-10, w 90→100
     ui.bat_pow = label(ui.g_bat, font.f12, MUTED, n.x, n.y + 16, 100, LV_TEXT_ALIGN_CENTER, "AKKU");  // f14→f12, y 2→+16, w 90→100
   }
@@ -723,6 +723,27 @@ inline void build_nodes(lv_obj_t *p) {
   ui.g_boil = box(p, 0, 0, 480, 480);
   {
     auto n = N_BOIL;
+    
+    // Gehäuse-Rahmen (Quadrat mit Rand)
+    lv_obj_t *housing = box(ui.g_boil, n.x - 70, n.y - 70, 140, 140);  // Quadrat um Knoten
+    lv_obj_set_style_radius(housing, 8, 0);  // Leicht abgerundete Ecken
+    lv_obj_set_style_bg_color(housing, hex(DISC), 0);  // Hintergrund
+    lv_obj_set_style_border_color(housing, hex(C_BOIL), 0);  // Orange Rahmen
+    lv_obj_set_style_border_width(housing, 2, 0);
+    lv_obj_remove_flag(housing, LV_OBJ_FLAG_CLICKABLE);
+    
+    // Füße unten links
+    lv_obj_t *foot_left = box(ui.g_boil, n.x - 70 + 8, n.y + 70 + 2, 12, 10);  // Kleines Quadrat
+    lv_obj_set_style_radius(foot_left, 2, 0);
+    lv_obj_set_style_bg_color(foot_left, hex(C_BOIL), 0);  // Orange
+    lv_obj_remove_flag(foot_left, LV_OBJ_FLAG_CLICKABLE);
+    
+    // Füße unten rechts
+    lv_obj_t *foot_right = box(ui.g_boil, n.x + 70 - 20, n.y + 70 + 2, 12, 10);  // Kleines Quadrat
+    lv_obj_set_style_radius(foot_right, 2, 0);
+    lv_obj_set_style_bg_color(foot_right, hex(C_BOIL), 0);  // Orange
+    lv_obj_remove_flag(foot_right, LV_OBJ_FLAG_CLICKABLE);
+    
     ui.boil_disc = disc(ui.g_boil, n.x, n.y, n.r, DISC);
     lv_obj_set_style_bg_grad_dir(ui.boil_disc, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_grad_color(ui.boil_disc, hex(DISC), 0);
@@ -747,10 +768,10 @@ inline void build_nodes(lv_obj_t *p) {
   // Wärmepumpe Heizung und Warmwasser Speicher (untere Ecken - kein Ring)
   ui.g_util = box(p, 0, 0, 480, 480);
   {
-    ui.gas_icon = label(ui.g_util, font.i24, C_BOIL, 18, 382, 28, LV_TEXT_ALIGN_LEFT, "\U000F0D43");  // Radiator (WP Heizung)
+    ui.gas_icon = label(ui.g_util, font.i24, C_BOIL, 18, 382, 28, LV_TEXT_ALIGN_LEFT, "\U000F1AAF");  // Flamme (WP Heizung)
     ui.gas_val = label(ui.g_util, font.f24b, FG, 46, 376, 90, LV_TEXT_ALIGN_LEFT, "--");  // f16→f24b, y 380→376, w 80→90
     label(ui.g_util, font.f12, MUTED, 46, 398, 90, LV_TEXT_ALIGN_LEFT, "WP HEIZUNG", 1);  // f10b→f12
-    ui.water_icon = label(ui.g_util, font.i24, C_WATER, 462, 382, 28, LV_TEXT_ALIGN_RIGHT, "\U000F0D3B");  // Water-Tank (WW Speicher)
+    ui.water_icon = label(ui.g_util, font.i24, C_WATER, 462, 382, 28, LV_TEXT_ALIGN_RIGHT, "\U000F09A0");  // Boiler (WW Speicher)
     ui.water_val = label(ui.g_util, font.f24b, FG, 434, 376, 90, LV_TEXT_ALIGN_RIGHT, "--");  // f16→f24b, y 380→376, w 80→90
     label(ui.g_util, font.f12, MUTED, 434, 398, 100, LV_TEXT_ALIGN_RIGHT, "WW SPEICHER", 1);  // f10b→f12
   }

@@ -66,6 +66,16 @@ font:
     ]
 
   - file: "fonts/materialdesignicons-webfont.ttf"
+    id: icons_28
+    bpp: 4
+    size: 28
+    glyphs: [
+      "\U000F1A74",  # sun (PV)
+      "\U000F1904",  # house (Haus)
+      "\U000F089F",  # battery (Akku)
+    ]
+
+  - file: "fonts/materialdesignicons-webfont.ttf"
     id: icons_24
     bpp: 4
     size: 24
@@ -73,8 +83,8 @@ font:
       "\U000F0238",  # fire (Gas)
       "\U000F058C",  # water
       "\U000F0D3E",  # transmission-tower (Netz)
-      "\U000F0D43",  # radiator (WP Heizung)
-      "\U000F0D3B",  # water-tank (WW Speicher)
+      "\U000F1AAF",  # flame (WP Heizung)
+      "\U000F09A0",  # boiler (WW Speicher)
     ]
 
   - file: "fonts/materialdesignicons-webfont.ttf"
