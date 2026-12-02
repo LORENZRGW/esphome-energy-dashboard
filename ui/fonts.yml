@@ -58,11 +58,25 @@ font:
     glyphs: *latin
 
   - file: "fonts/materialdesignicons-webfont.ttf"
+    id: icons_36
+    bpp: 4
+    size: 36
+    glyphs: [
+      "\U000F0A72",  # solar-power (Ladebildschirm)
+      "\U000F1A74",  # sun (PV)
+      "\U000F1904",  # house (Haus)
+      "\U000F089F",  # battery (Akku)
+    ]
+
+  - file: "fonts/materialdesignicons-webfont.ttf"
     id: icons_32
     bpp: 4
     size: 32
     glyphs: [
       "\U000F0A72",  # solar-power (Ladebildschirm)
+      "\U000F1A74",  # sun (PV)
+      "\U000F1904",  # house (Haus)
+      "\U000F089F",  # battery (Akku)
     ]
 
   - file: "fonts/materialdesignicons-webfont.ttf"
