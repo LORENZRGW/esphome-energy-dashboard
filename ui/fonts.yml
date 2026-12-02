@@ -73,6 +73,8 @@ font:
       "\U000F0238",  # fire (Gas)
       "\U000F058C",  # water
       "\U000F0D3E",  # transmission-tower (Netz)
+      "\U000F0D43",  # radiator (WP Heizung)
+      "\U000F0D3B",  # water-tank (WW Speicher)
     ]
 
   - file: "fonts/materialdesignicons-webfont.ttf"

@@ -667,19 +667,19 @@ inline void build_nodes(lv_obj_t *p) {
     ui.pv_disc = disc(ui.g_pv, n.x, n.y, n.r, DISC);
     ring_border(ui.pv_disc, C_PV, 50, 2);
     ui.pv_ring = arc(ui.g_pv, n.x, n.y, n.r, 4, C_PV, LV_OPA_COVER);
-    label(ui.g_pv, font.f12, C_PV, n.x, n.y - 28, 70, LV_TEXT_ALIGN_CENTER, "PV", 2);        // f10b→f12, y -25→-28, w 60→70
+    ui.pv_icon = label(ui.g_pv, font.i24, C_PV, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U0000F1A74");  // Sonne
     ui.pv_val = label(ui.g_pv, font.f24b, FG, n.x, n.y - 10, 90, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 76→90
-    ui.pv_day = label(ui.g_pv, font.f14, MUTED, n.x, n.y + 16, 80, LV_TEXT_ALIGN_CENTER, "");  // f12→f14, y +12→+16, w 70→80
+    ui.pv_day = label(ui.g_pv, font.f12, MUTED, n.x, n.y + 16, 80, LV_TEXT_ALIGN_CENTER, "");  // f10b→f12, y +14→+16, w 70→80
   }
   // Netz
   ui.g_grid = box(p, 0, 0, 480, 480);
   {
     auto n = N_GRID;
     ui.grid_disc = disc(ui.g_grid, n.x, n.y, n.r, DISC);
-    ring_border(ui.grid_disc, FAINT, 120, 2);
-    ui.grid_icon = label(ui.g_grid, font.i24, FAINT, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U000F0D3E");  // i20→i24, y -34→-38, w 30→36
+    ring_border(ui.grid_disc, C_GRID, 120, 2);
+    ui.grid_icon = label(ui.g_grid, font.i24, C_GRID, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U0000F0D3E");  // Blitz
     ui.grid_val = label(ui.g_grid, font.f24b, FG, n.x, n.y - 10, 100, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 88→100
-    ui.grid_state = label(ui.g_grid, font.f12, FAINT, n.x, n.y + 16, 100, LV_TEXT_ALIGN_CENTER, "", 1);  // f10b→f12, y +14→+16, w 88→100
+    ui.grid_state = label(ui.g_grid, font.f12, MUTED, n.x, n.y + 16, 100, LV_TEXT_ALIGN_CENTER, "", 1);  // f10b→f12, y +14→+16, w 88→100
     label(ui.g_grid, font.i20_arrows, C_GRID, 14, n.y + n.r + 10, 20, LV_TEXT_ALIGN_LEFT, "\U000F0045");  // i16→i20_arrows, y +8→+10, w 16→20
     ui.grid_in = label(ui.g_grid, font.f14, MUTED, 34, n.y + n.r + 11, 44, LV_TEXT_ALIGN_LEFT, "--");  // f12→f14, x 30→34, y +9→+11, w 40→44
     label(ui.g_grid, font.i20_arrows, C_EXP, 66, n.y + n.r + 10, 20, LV_TEXT_ALIGN_LEFT, "\U000F005D");  // i16→i20_arrows, y +8→+10, w 16→20
@@ -696,9 +696,9 @@ inline void build_nodes(lv_obj_t *p) {
     const uint32_t cols[3] = {C_PV, C_BAT, C_GRID};
     for (int i = 0; i < 3; i++)
       ui.home_mix[i] = arc(ui.g_home, n.x, n.y, n.r - 1, 6, cols[i], LV_OPA_COVER);
-    label(ui.g_home, font.f12, C_HOME, n.x, n.y - 36, 90, LV_TEXT_ALIGN_CENTER, "HAUS", 3);  // f10b→f12, y -33→-36, w 80→90
-    ui.home_val = label(ui.g_home, font.f36b, FG, n.x, n.y - 19, 130, LV_TEXT_ALIGN_CENTER, "--");  // f32b→f36b, w 116→130
-    ui.home_aut = label(ui.g_home, font.f14, MUTED, n.x, n.y + 22, 110, LV_TEXT_ALIGN_CENTER, "");  // f12→f14, y +18→+22, w 100→110
+    ui.home_icon = label(ui.g_home, font.i24, C_HOME, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U0000F1904");  // Haus
+    ui.home_val = label(ui.g_home, font.f24b, FG, n.x, n.y - 10, 130, LV_TEXT_ALIGN_CENTER, "--");  // f32b→f24b, y -19→-10, w 116→130
+    ui.home_aut = label(ui.g_home, font.f12, MUTED, n.x, n.y + 16, 110, LV_TEXT_ALIGN_CENTER, "");  // f14→f12, y +22→+16, w 100→110
   }
   // Akku (vereinheitlichte Struktur)
   ui.g_bat = box(p, 0, 0, 480, 480);
@@ -714,8 +714,9 @@ inline void build_nodes(lv_obj_t *p) {
     image(ui.g_bat, img.bat_mask, n.x - 56, n.y - 56);  // Maske für Clipping
     ui.bat_ring = disc(ui.g_bat, n.x, n.y, n.r, 0, LV_OPA_TRANSP);
     ring_border(ui.bat_ring, C_BAT, 140, 2);
-    ui.bat_soc = label(ui.g_bat, font.f28b, FG, n.x, n.y - 30, 100, LV_TEXT_ALIGN_CENTER, "--");  // f24b→f28b, w 90→100
-    ui.bat_pow = label(ui.g_bat, font.f14, 0xFFD1E4, n.x, n.y + 2, 100, LV_TEXT_ALIGN_CENTER, "AKKU");  // f12→f14, w 90→100
+    ui.bat_icon = label(ui.g_bat, font.i24, C_BAT, n.x, n.y - 38, 36, LV_TEXT_ALIGN_CENTER, "\U0000F089F");  // Batterie
+    ui.bat_soc = label(ui.g_bat, font.f24b, FG, n.x, n.y - 10, 100, LV_TEXT_ALIGN_CENTER, "--");  // f28b→f24b, y -30→-10, w 90→100
+    ui.bat_pow = label(ui.g_bat, font.f12, MUTED, n.x, n.y + 16, 100, LV_TEXT_ALIGN_CENTER, "AKKU");  // f14→f12, y 2→+16, w 90→100
   }
   ui.bat_eta = label(p, font.f14, MUTED, N_BAT.x - 2, N_BAT.y + N_BAT.r + 11, 130, LV_TEXT_ALIGN_CENTER, "");  // f12→f14, y +9→+11, w 120→130
   // Warmwasser / Wärmepumpe
@@ -743,15 +744,15 @@ inline void build_nodes(lv_obj_t *p) {
     label(ui.g_boil, font.f12, MUTED, n.x + n.r + 12, n.y - 14, 80, LV_TEXT_ALIGN_LEFT, "WP", 1);  // f10b→f12, w 70→80
     ui.boil_rod = label(ui.g_boil, font.f14, MUTED, n.x + n.r + 12, n.y - 1, 80, LV_TEXT_ALIGN_LEFT, "");  // w 70→80
   }
-  // Wärmepumpe VL und Warmwasser (untere Ecken)
+  // Wärmepumpe Heizung und Warmwasser Speicher (untere Ecken - kein Ring)
   ui.g_util = box(p, 0, 0, 480, 480);
   {
-    ui.gas_icon = label(ui.g_util, font.i24, C_GAS, 18, 382, 28, LV_TEXT_ALIGN_LEFT, "\U000F0238");  // i20→i24, w 24→28
-    ui.gas_val = label(ui.g_util, font.f16, FG, 46, 380, 90, LV_TEXT_ALIGN_LEFT, "--");  // f14→f16, x 42→46, w 80→90
-    label(ui.g_util, font.f12, MUTED, 46, 398, 90, LV_TEXT_ALIGN_LEFT, "WP VL", 1);  // f10b→f12, x 42→46
-    ui.water_icon = label(ui.g_util, font.i24, C_WATER, 462, 382, 28, LV_TEXT_ALIGN_RIGHT, "\U000F058C");  // i20→i24, w 24→28
-    ui.water_val = label(ui.g_util, font.f16, FG, 434, 380, 90, LV_TEXT_ALIGN_RIGHT, "--");  // f14→f16, x 438→434, w 80→90
-    label(ui.g_util, font.f12, MUTED, 434, 398, 100, LV_TEXT_ALIGN_RIGHT, "WARMWASSER", 1);  // f10b→f12, x 438→434
+    ui.gas_icon = label(ui.g_util, font.i24, C_BOIL, 18, 382, 28, LV_TEXT_ALIGN_LEFT, "\U000F0D43");  // Radiator (WP Heizung)
+    ui.gas_val = label(ui.g_util, font.f24b, FG, 46, 376, 90, LV_TEXT_ALIGN_LEFT, "--");  // f16→f24b, y 380→376, w 80→90
+    label(ui.g_util, font.f12, MUTED, 46, 398, 90, LV_TEXT_ALIGN_LEFT, "WP HEIZUNG", 1);  // f10b→f12
+    ui.water_icon = label(ui.g_util, font.i24, C_WATER, 462, 382, 28, LV_TEXT_ALIGN_RIGHT, "\U000F0D3B");  // Water-Tank (WW Speicher)
+    ui.water_val = label(ui.g_util, font.f24b, FG, 434, 376, 90, LV_TEXT_ALIGN_RIGHT, "--");  // f16→f24b, y 380→376, w 80→90
+    label(ui.g_util, font.f12, MUTED, 434, 398, 100, LV_TEXT_ALIGN_RIGHT, "WW SPEICHER", 1);  // f10b→f12
   }
 }
 
