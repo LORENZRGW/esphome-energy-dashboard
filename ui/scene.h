@@ -965,7 +965,7 @@ inline void build_burst(lv_obj_t *p) {
 // ---------------------------------------------------------------------------
 // Aufbau Seite 2
 // ---------------------------------------------------------------------------
-constexpr int CX0 = 50, CX1 = 452, CY0 = 384, CY1 = 150;
+constexpr int CX0 = 50, CX1 = 452, CY0 = 359, CY1 = 150;
 inline int chart_x(float slot) { return CX0 + (int) lroundf((CX1 - CX0) * slot / 96.0f); }
 inline int chart_y(float watts) { return CY0 - (int) lroundf((CY0 - CY1) * std::clamp(watts, 0.0f, 10000.0f) / 10000.0f); }
 inline int chart_ys(float soc) { return CY0 - (int) lroundf((CY0 - CY1) * std::clamp(soc, 0.0f, 100.0f) / 100.0f); }
@@ -1162,8 +1162,7 @@ inline void build_temp_diagram(lv_obj_t *p) {
   build_bottom_nav(p);
 }
 
-// Floor-Screens: Raumlisten mit Card-Layout und Temperatur-Gauges
-inline void build_floor_screen(lv_obj_t *p, int floor) {
+inline void build_temp_diagram(lv_obj_t *p) {
   const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
   int room_counts[4] = {4, 2, 4, 1};
   
@@ -1374,23 +1373,47 @@ inline void build_verbrauch_diagram(lv_obj_t *p) {
   lv_obj_set_style_bg_color(ui.p2_now, hex(0xFFFFFF), 0);
   lv_obj_set_style_bg_opa(ui.p2_now, 90, 0);
   ui.p2_now_lbl = label(p, font.f14, FG, 0, CY1 - 24, 50, LV_TEXT_ALIGN_CENTER, "jetzt");  // f12→f14
-  // Legende
+  // Legende (nach oben verschoben, um Platz für Buttons zu schaffen)
   const char *leg[3] = {"PV", "Verbrauch", "Akku %"};
   const uint32_t lcol[3] = {C_PV, C_HOME, C_BAT};
   int x = 128;
   for (int i = 0; i < 3; i++) {
-    lv_obj_t *b = box(p, x, 431, 14, 3);
+    lv_obj_t *b = box(p, x, 406, 14, 3);
     lv_obj_set_style_bg_color(b, hex(lcol[i]), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-    label(p, font.f14, MUTED, x + 20, 424, 80, LV_TEXT_ALIGN_LEFT, leg[i]);  // f12→f14
+    label(p, font.f14, MUTED, x + 20, 399, 80, LV_TEXT_ALIGN_LEFT, leg[i]);  // f12→f14
     x += i == 0 ? 54 : 96;
   }
   // Bottom Navigation Buttons
   build_bottom_nav(p);
 }
 
-// ---------------------------------------------------------------------------
-// FPS-Anzeige: fertige Bilder pro Sekunde, Zeit pro Bild (Zeichnen + Kopieren),
+// PV-Themenwelt: Wetter-Screen
+inline void build_pv_wetter(lv_obj_t *p) {
+  label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, "PV - Wetter");
+  label(p, font.f20b, MUTED, 22, 100, 400, LV_TEXT_ALIGN_LEFT, "Wettervorhersage");
+  label(p, font.f14, MUTED, 22, 150, 400, LV_TEXT_ALIGN_LEFT, "(Noch nicht implementiert)");
+  build_bottom_nav(p);
+}
+
+// PV-Themenwelt: Diagramm-Screen
+inline void build_pv_diagram(lv_obj_t *p) {
+  label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, "PV - Diagramm");
+  label(p, font.f20b, MUTED, 22, 100, 400, LV_TEXT_ALIGN_LEFT, "PV-Ertragsdiagramm");
+  label(p, font.f14, MUTED, 22, 150, 400, LV_TEXT_ALIGN_LEFT, "(Noch nicht implementiert)");
+  build_bottom_nav(p);
+}
+
+// Verbrauch-Themenwelt: Einstellungen-Screen
+inline void build_v_einstellung(lv_obj_t *p) {
+  label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, "Verbrauch - Einstellungen");
+  label(p, font.f20b, MUTED, 22, 100, 400, LV_TEXT_ALIGN_LEFT, "Verbrauch-Einstellungen");
+  label(p, font.f14, MUTED, 22, 150, 400, LV_TEXT_ALIGN_LEFT, "(Noch nicht implementiert)");
+  build_bottom_nav(p);
+}
+
+// Floor-Screens: Raumlisten mit Card-Layout und Temperatur-Gauges
+inline void build_floor_screen(lv_obj_t *p, int floor) {
 // Anteil des Bildschirms, der pro Bild neu gezeichnet wird
 // ---------------------------------------------------------------------------
 inline uint32_t fps_frames = 0, fps_busy = 0, fps_t0 = 0, fps_window = 0, fps_flush = 0, fps_f0 = 0;
