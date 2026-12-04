@@ -29,11 +29,11 @@ using dashboard::nz;
 
 // Globale Daten für Event-Handler (keine Lambdas mit captures möglich)
 static int g_floor_button_index = -1;
-lv_obj_t *g_page_floor_ug_obj = nullptr;
-lv_obj_t *g_page_floor_eg_obj = nullptr;
-lv_obj_t *g_page_floor_og_obj = nullptr;
-lv_obj_t *g_page_floor_dg_obj = nullptr;
-lv_obj_t *g_page_temperature_obj = nullptr;
+lv_obj_t *g_page_temp_ug_obj = nullptr;
+lv_obj_t *g_page_temp_eg_obj = nullptr;
+lv_obj_t *g_page_temp_og_obj = nullptr;
+lv_obj_t *g_page_temp_dg_obj = nullptr;
+lv_obj_t *g_page_temp_diagram_obj = nullptr;
 
 // Event Handler für Floor-Buttons (braucht globale Daten, da LVGL keine Lambdas mit captures akzeptiert)
 static void floor_btn_event_handler(lv_event_t *e) {
@@ -44,10 +44,10 @@ static void floor_btn_event_handler(lv_event_t *e) {
   int floor = (intptr_t) lv_event_get_user_data(e);
 
   lv_obj_t *floor_pages[4] = {
-    g_page_floor_ug_obj,
-    g_page_floor_eg_obj,
-    g_page_floor_og_obj,
-    g_page_floor_dg_obj
+    g_page_temp_ug_obj,
+    g_page_temp_eg_obj,
+    g_page_temp_og_obj,
+    g_page_temp_dg_obj
   };
 
   if (floor >= 0 && floor < 4 && floor_pages[floor]) {
@@ -372,7 +372,7 @@ struct FloorPopup {
 inline FloorPopup floor_popup;
 
 struct UI {
-  lv_obj_t *page = nullptr, *page2 = nullptr, *page3 = nullptr;
+  lv_obj_t *page = nullptr, *verbrauch_diagram = nullptr, *temp_diagram = nullptr;
   // Himmel
   lv_obj_t *sky = nullptr, *arc_full = nullptr, *arc_done = nullptr, *sun = nullptr, *moon = nullptr;
   lv_obj_t *rise_lbl = nullptr, *set_lbl = nullptr;
@@ -445,8 +445,8 @@ static void back_btn_event_handler(lv_event_t *e) {
   if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
     return;
   }
-  if (g_page_temperature_obj) {
-    lv_screen_load(g_page_temperature_obj);
+  if (g_page_temp_diagram_obj) {
+    lv_screen_load(g_page_temp_diagram_obj);
   }
 }
 
@@ -465,20 +465,20 @@ static void next_btn_event_handler(lv_event_t *e) {
     return;
   }
   lv_obj_t *active = lv_screen_active();
-  if (active == ui.page3 && g_page_floor_ug_obj) {
-    lv_screen_load(g_page_floor_ug_obj);
+  if (active == ui.temp_diagram && g_page_temp_ug_obj) {
+    lv_screen_load(g_page_temp_ug_obj);
     ui.theme_screen = 1;
-  } else if (active == g_page_floor_ug_obj && g_page_floor_eg_obj) {
-    lv_screen_load(g_page_floor_eg_obj);
+  } else if (active == g_page_temp_ug_obj && g_page_temp_eg_obj) {
+    lv_screen_load(g_page_temp_eg_obj);
     ui.theme_screen = 2;
-  } else if (active == g_page_floor_eg_obj && g_page_floor_og_obj) {
-    lv_screen_load(g_page_floor_og_obj);
+  } else if (active == g_page_temp_eg_obj && g_page_temp_og_obj) {
+    lv_screen_load(g_page_temp_og_obj);
     ui.theme_screen = 3;
-  } else if (active == g_page_floor_og_obj && g_page_floor_dg_obj) {
-    lv_screen_load(g_page_floor_dg_obj);
+  } else if (active == g_page_temp_og_obj && g_page_temp_dg_obj) {
+    lv_screen_load(g_page_temp_dg_obj);
     ui.theme_screen = 4;
-  } else if (active == g_page_floor_dg_obj && ui.page3) {
-    lv_screen_load(ui.page3);
+  } else if (active == g_page_temp_dg_obj && ui.temp_diagram) {
+    lv_screen_load(ui.temp_diagram);
     ui.theme_screen = 0;
   }
 }
@@ -488,17 +488,17 @@ static void back2_btn_event_handler(lv_event_t *e) {
     return;
   }
   lv_obj_t *active = lv_screen_active();
-  if (active == g_page_floor_dg_obj && ui.page3) {
-    lv_screen_load(ui.page3);
+  if (active == g_page_temp_dg_obj && ui.temp_diagram) {
+    lv_screen_load(ui.temp_diagram);
     ui.theme_screen = 0;
-  } else if (active == g_page_floor_og_obj && g_page_floor_eg_obj) {
-    lv_screen_load(g_page_floor_eg_obj);
+  } else if (active == g_page_temp_og_obj && g_page_temp_eg_obj) {
+    lv_screen_load(g_page_temp_eg_obj);
     ui.theme_screen = 2;
-  } else if (active == g_page_floor_eg_obj && g_page_floor_ug_obj) {
-    lv_screen_load(g_page_floor_ug_obj);
+  } else if (active == g_page_temp_eg_obj && g_page_temp_ug_obj) {
+    lv_screen_load(g_page_temp_ug_obj);
     ui.theme_screen = 1;
-  } else if (active == g_page_floor_ug_obj && ui.page3) {
-    lv_screen_load(ui.page3);
+  } else if (active == g_page_temp_ug_obj && ui.temp_diagram) {
+    lv_screen_load(ui.temp_diagram);
     ui.theme_screen = 0;
   }
 }
@@ -514,8 +514,8 @@ static void home_node_event_handler(lv_event_t *e) {
   if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
     return;
   }
-  if (ui.page2) {
-    lv_screen_load(ui.page2);
+  if (ui.verbrauch_diagram) {
+    lv_screen_load(ui.verbrauch_diagram);
     ui.active_theme = static_cast<dash::UI::Theme>(2);
     ui.theme_screen = 0;
   }
@@ -525,8 +525,8 @@ static void wp_node_event_handler(lv_event_t *e) {
   if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
     return;
   }
-  if (ui.page3) {
-    lv_screen_load(ui.page3);
+  if (ui.temp_diagram) {
+    lv_screen_load(ui.temp_diagram);
     ui.active_theme = static_cast<dash::UI::Theme>(3);
     ui.theme_screen = 0;
   }
@@ -1098,7 +1098,7 @@ inline void show_floor_popup(int floor) {
   ui.popup_active_floor = floor;
 }
 
-inline void build_page3(lv_obj_t *p) {
+inline void build_temp_diagram(lv_obj_t *p) {
   label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, "Temperatur");
   
   // Oberer Bereich: 4 Floor-Buttons (4×1 Grid) - quadratisch mit Click-Handlern
@@ -1165,7 +1165,7 @@ inline void build_page3(lv_obj_t *p) {
     lv_obj_t *b = box(p, x, 455, 10, 2);
     lv_obj_set_style_bg_color(b, hex(colors[i]), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-    // Label mit Platzhalter, wird in update_page3() aktualisiert
+    // Label mit Platzhalter, wird in update_temp_diagram() aktualisiert
     // Breite reduziert: 90 → 70, um kompakt zu bleiben
     ui.p3_legend_labels[i] = label(p, font.f12, MUTED, x + 14, 450, 70, LV_TEXT_ALIGN_LEFT, names[i]);
     x += 78;
@@ -1345,7 +1345,7 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
   build_bottom_nav(p);
 }
 
-inline void build_page2(lv_obj_t *p) {
+inline void build_verbrauch_diagram(lv_obj_t *p) {
   label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, "Heute");
   ui.p2_sub = label(p, font.f14, MUTED, 458, 22, 260, LV_TEXT_ALIGN_RIGHT, "");  // f12→f14
   const char *names[4] = {"PV", "VERBRAUCH", "AUTARKIE", "EINSPEISUNG"};
@@ -1458,20 +1458,20 @@ inline void fps_update() {
 // Aufbau gesamt
 // ---------------------------------------------------------------------------
 inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3,
-                  lv_obj_t *page_ug, lv_obj_t *page_eg, lv_obj_t *page_og, lv_obj_t *page_dg) {
+                  lv_obj_t *page_temp_ug, lv_obj_t *page_temp_eg, lv_obj_t *page_temp_og, lv_obj_t *page_temp_dg) {
   // Globale Referenzen setzen für Event-Handler
-  g_page_temperature_obj = page3;
-  g_page_floor_ug_obj = page_ug;
-  g_page_floor_eg_obj = page_eg;
-  g_page_floor_og_obj = page_og;
-  g_page_floor_dg_obj = page_dg;
+  g_page_temp_diagram_obj = page3;
+  g_page_temp_ug_obj = page_temp_ug;
+  g_page_temp_eg_obj = page_temp_eg;
+  g_page_temp_og_obj = page_temp_og;
+  g_page_temp_dg_obj = page_temp_dg;
 
   ui.page = page1;
-  ui.page2 = page2;
-  ui.page3 = page3;
+  ui.verbrauch_diagram = page2;
+  ui.temp_diagram = page3;
   
   // Alle Pages vorbereiten
-  for (lv_obj_t *p : {page1, page2, page3, page_ug, page_eg, page_og, page_dg}) {
+  for (lv_obj_t *p : {page1, page2, page3, page_temp_ug, page_temp_eg, page_temp_og, page_temp_dg}) {
     lv_obj_set_style_bg_color(p, hex(BG), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_all(p, 0, 0);
@@ -1490,16 +1490,16 @@ inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3,
   build_burst(page1);
   
   // Today-Screen (page2)
-  build_page2(page2);
+  build_verbrauch_diagram(page2);
   
   // Temperature-Screen (page3)
-  build_page3(page3);
+  build_temp_diagram(page3);
   
   // Floor-Screens (pages 4-7)
-  build_floor_screen(page_ug, 0);  // UG
-  build_floor_screen(page_eg, 1);  // EG
-  build_floor_screen(page_og, 2);  // OG
-  build_floor_screen(page_dg, 3);  // DG
+  build_floor_screen(page_temp_ug, 0);  // UG
+  build_floor_screen(page_temp_eg, 1);  // EG
+  build_floor_screen(page_temp_og, 2);  // OG
+  build_floor_screen(page_temp_dg, 3);  // DG
   
   for (int i = 0; i < 3; i++) {
     ui.dots[i] = box(lv_layer_top(), 0, 472, 4, 4);
@@ -1976,7 +1976,7 @@ inline void update_mood() {
   }
 }
 
-inline void update_page2() {
+inline void update_verbrauch_diagram() {
   char buf[32];
   float pv_day = nz(in.pv_day) + nz(in.hoy_day);
   dashboard::fmt_num(buf, sizeof buf, pv_day, 1, " kWh");
@@ -2027,7 +2027,7 @@ inline void update_page2() {
   set_pos(ui.p2_now_lbl, nx - 25, CY1 - 24);
 }
 
-inline void update_page3() {
+inline void update_temp_diagram() {
   char buf[64];
   int n = 0;
   for (int i = 0; i < 144; i++) {
@@ -2078,7 +2078,7 @@ inline void update_page3() {
 
 inline void update_dots() {
   lv_obj_t *active = lv_screen_active();
-  int active_page = (active == ui.page2) ? 1 : (active == ui.page3) ? 2 : 0;
+  int active_page = (active == ui.verbrauch_diagram) ? 1 : (active == ui.temp_diagram) ? 2 : 0;
   
   for (int i = 0; i < 3; i++) {
     bool on = (i == active_page);
@@ -2172,20 +2172,20 @@ inline void slow_tick() {
   update_floor_screens();  // Raumtemperaturen auf Floor-Screens aktualisieren
   // Langsame Glättung der Akku-Leistung für die Prognose (~2 min)
   shown.bat_slow += (nz(in.bat) - shown.bat_slow) * 0.02f;
-  if (lv_screen_active() == ui.page2) {
-    update_page2();
+  if (lv_screen_active() == ui.verbrauch_diagram) {
+    update_verbrauch_diagram();
     return;
   }
-  if (lv_screen_active() == ui.page3) {
-    update_page3();
+  if (lv_screen_active() == ui.temp_diagram) {
+    update_temp_diagram();
     return;
   }
 
   // Floor-Screens (pages 4-7): Raumtemperaturen bereits aktualisiert via update_floor_screens() oben
-  if (lv_screen_active() == g_page_floor_ug_obj ||
-      lv_screen_active() == g_page_floor_eg_obj ||
-      lv_screen_active() == g_page_floor_og_obj ||
-      lv_screen_active() == g_page_floor_dg_obj) {
+  if (lv_screen_active() == g_page_temp_ug_obj ||
+      lv_screen_active() == g_page_temp_eg_obj ||
+      lv_screen_active() == g_page_temp_og_obj ||
+      lv_screen_active() == g_page_temp_dg_obj) {
     return;
   }
 
