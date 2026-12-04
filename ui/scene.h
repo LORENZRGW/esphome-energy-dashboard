@@ -388,7 +388,7 @@ struct UI {
   lv_obj_t *g_pv = nullptr, *g_grid = nullptr, *g_home = nullptr, *g_bat = nullptr, *g_boil = nullptr, *g_util = nullptr;
   lv_obj_t *pv_disc, *pv_ring, *pv_icon, *pv_val, *pv_day;
   lv_obj_t *grid_disc, *grid_icon, *grid_val, *grid_state, *grid_in, *grid_out;
-  lv_obj_t *home_icon, *home_mix[3], *home_val, *home_aut;
+  lv_obj_t *home_icon, *home_mix[3], *home_val, *home_aut, *home_disc;
   lv_obj_t *bat_wave_back, *bat_wave_front, *bat_ring, *bat_icon, *bat_soc, *bat_pow, *bat_eta;
   lv_obj_t *bubbles[5];
   lv_obj_t *boil_disc, *boil_temp, *boil_rod, *sparks[4];
@@ -581,7 +581,7 @@ inline void build_bottom_nav(lv_obj_t *page, bool show) {
   ui.bottom_nav.back_btn = rounded_btn(page, 10, btn_y, 50, btn_h, "◄", FAINT);
   lv_obj_add_event_cb(ui.bottom_nav.back_btn, back2_btn_event_handler, LV_EVENT_RELEASED, nullptr);
   ui.bottom_nav.home_btn = rounded_btn(page, 215, btn_y, 50, btn_h, "⌂", FAINT);
-  lv_obj_add_event_cb(ui.bottom_nav.home_btn, home_node_event_handler, LV_EVENT_RELEASED, nullptr);
+  lv_obj_add_event_cb(ui.bottom_nav.home_btn, home_btn_event_handler, LV_EVENT_RELEASED, nullptr);
   ui.bottom_nav.next_btn = rounded_btn(page, 420, btn_y, 50, btn_h, "►", FAINT);
   lv_obj_add_event_cb(ui.bottom_nav.next_btn, next_btn_event_handler, LV_EVENT_RELEASED, nullptr);
 }
@@ -840,6 +840,7 @@ inline void build_paths(lv_obj_t *p) {
 inline void build_nodes(lv_obj_t *p) {
   // PV
   ui.g_pv = box(p, 0, 0, 480, 480);
+  lv_obj_remove_flag(ui.g_pv, LV_OBJ_FLAG_CLICKABLE);  // Container NICHT clickable (vermeidet Overlap-Probleme)
   {
     auto n = N_PV;
     ui.pv_disc = disc(ui.g_pv, n.x, n.y, n.r, DISC);
@@ -848,10 +849,9 @@ inline void build_nodes(lv_obj_t *p) {
     ui.pv_icon = label(ui.g_pv, font.i28, C_PV, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U000F1A74");  // Sonne (i24→i28, y -38→-42)
     ui.pv_val = label(ui.g_pv, font.f24b, FG, n.x, n.y - 10, 90, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 76→90
     ui.pv_day = label(ui.g_pv, font.f12, MUTED, n.x, n.y + 16, 80, LV_TEXT_ALIGN_CENTER, "");  // f10b→f12, y +14→+16, w 70→80
-    // PV-Knoten klickbar machen
-    lv_obj_remove_flag(ui.g_pv, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(ui.g_pv, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(ui.g_pv, pv_node_event_handler, LV_EVENT_RELEASED, nullptr);
+    // PV-Knoten: NUR der Disc (Kreis) ist clickable
+    lv_obj_add_flag(ui.pv_disc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(ui.pv_disc, pv_node_event_handler, LV_EVENT_RELEASED, nullptr);
   }
   // Netz
   ui.g_grid = box(p, 0, 0, 480, 480);
@@ -869,10 +869,11 @@ inline void build_nodes(lv_obj_t *p) {
   }
   // Haus
   ui.g_home = box(p, 0, 0, 480, 480);
+  lv_obj_remove_flag(ui.g_home, LV_OBJ_FLAG_CLICKABLE);  // Container NICHT clickable
   {
     auto n = N_HOME;
     image(ui.g_home, img.home_glow, n.x - 110, n.y - 110);  // -100→-110 für größeren Radius
-    disc(ui.g_home, n.x, n.y, n.r, DISC);
+    ui.home_disc = disc(ui.g_home, n.x, n.y, n.r, DISC);  // Speichern für Click-Handler
     lv_obj_t *bg = arc(ui.g_home, n.x, n.y, n.r - 1, 6, 0xFFFFFF, 16);
     lv_arc_set_angles(bg, 0, 360);
     const uint32_t cols[3] = {C_PV, C_BAT, C_GRID};
@@ -881,10 +882,9 @@ inline void build_nodes(lv_obj_t *p) {
     ui.home_icon = label(ui.g_home, font.i28, C_HOME, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U000F1904");  // Haus (i24→i28, y -38→-42)
     ui.home_val = label(ui.g_home, font.f24b, FG, n.x, n.y - 10, 130, LV_TEXT_ALIGN_CENTER, "--");  // f32b→f24b, y -19→-10, w 116→130
     ui.home_aut = label(ui.g_home, font.f12, MUTED, n.x, n.y + 16, 110, LV_TEXT_ALIGN_CENTER, "");  // f14→f12, y +22→+16, w 100→110
-    // Haus-Knoten klickbar machen
-    lv_obj_remove_flag(ui.g_home, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(ui.g_home, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(ui.g_home, home_node_event_handler, LV_EVENT_RELEASED, nullptr);
+    // Haus-Knoten: NUR der Disc (Kreis) ist clickable
+    lv_obj_add_flag(ui.home_disc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(ui.home_disc, home_node_event_handler, LV_EVENT_RELEASED, nullptr);
   }
   // Akku (vereinheitlichte Struktur)
   ui.g_bat = box(p, 0, 0, 480, 480);
@@ -907,6 +907,7 @@ inline void build_nodes(lv_obj_t *p) {
   ui.bat_eta = label(p, font.f14, MUTED, N_BAT.x - 2, N_BAT.y + N_BAT.r + 11, 130, LV_TEXT_ALIGN_CENTER, "");  // f12→f14, y +9→+11, w 120→130
   // Warmwasser / Wärmepumpe
   ui.g_boil = box(p, 0, 0, 480, 480);
+  lv_obj_remove_flag(ui.g_boil, LV_OBJ_FLAG_CLICKABLE);  // Container NICHT clickable
   {
     auto n = N_BOIL;
     
@@ -950,10 +951,9 @@ inline void build_nodes(lv_obj_t *p) {
     ui.boil_temp = label(ui.g_boil, font.f24b, FG, n.x + 2, n.y - 12, 70, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 60→70
     label(ui.g_boil, font.f12, MUTED, n.x + n.r + 12, n.y - 14, 80, LV_TEXT_ALIGN_LEFT, "WP", 1);  // f10b→f12, w 70→80
     ui.boil_rod = label(ui.g_boil, font.f14, MUTED, n.x + n.r + 12, n.y - 1, 80, LV_TEXT_ALIGN_LEFT, "");  // w 70→80
-    // WP-Knoten klickbar machen
-    lv_obj_remove_flag(ui.g_boil, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(ui.g_boil, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(ui.g_boil, wp_node_event_handler, LV_EVENT_RELEASED, nullptr);
+    // WP-Knoten: NUR der Disc (Kreis) ist clickable
+    lv_obj_add_flag(ui.boil_disc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(ui.boil_disc, wp_node_event_handler, LV_EVENT_RELEASED, nullptr);
   }
   // Wärmepumpe Heizung und Warmwasser Speicher (untere Ecken - kein Ring)
   ui.g_util = box(p, 0, 0, 480, 480);
