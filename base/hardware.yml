@@ -73,12 +73,6 @@ touchscreen:
     id: tft_touch
     display: tft_display
     i2c_id: touchscreen_bus
-    on_touch:
-      then:
-        # Ohne Schiebe-Animation: die würde den ganzen Bildschirm pro Bild neu zeichnen
-        - lvgl.page.next:
-            animation: NONE
-        - lambda: dash::on_page_change();
 
 # Panel ist um 270° gedreht eingebaut
 lvgl:

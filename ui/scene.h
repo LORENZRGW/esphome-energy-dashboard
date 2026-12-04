@@ -40,32 +40,33 @@ static void floor_btn_event_handler(lv_event_t *e) {
   if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
     return;
   }
-  
-  // user_data enthält den Floor-Index (0=UG, 1=EG, 2=OG, 3=DG)
+
   int floor = (intptr_t) lv_event_get_user_data(e);
-  
+
   lv_obj_t *floor_pages[4] = {
     g_page_floor_ug_obj,
     g_page_floor_eg_obj,
     g_page_floor_og_obj,
     g_page_floor_dg_obj
   };
-  
+
   if (floor >= 0 && floor < 4 && floor_pages[floor]) {
     lv_screen_load(floor_pages[floor]);
+  } else {
+    ESP_LOGW("dash", "floor_btn: invalid floor=%d or page=nullptr", floor);
   }
 }
 
-// Event Handler für Back-Button (zurück zur Temperature-Seite)
-static void back_btn_event_handler(lv_event_t *e) {
-  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
-    return;
-  }
-  
-  if (g_page_temperature_obj) {
-    lv_screen_load(g_page_temperature_obj);
-  }
-}
+// Forward declarations für Event-Handler (Implementierung nach ui-Deklaration)
+static void back_btn_event_handler(lv_event_t *e);
+static void home_btn_event_handler(lv_event_t *e);
+static void next_btn_event_handler(lv_event_t *e);
+static void back2_btn_event_handler(lv_event_t *e);
+static void pv_node_event_handler(lv_event_t *e);
+static void home_node_event_handler(lv_event_t *e);
+static void wp_node_event_handler(lv_event_t *e);
+inline void build_bottom_nav(lv_obj_t *page, bool show = true);
+
 
 // ---------------------------------------------------------------------------
 // Eingänge: werden von ui/bindings.yml gesetzt
@@ -180,6 +181,7 @@ inline lv_obj_t *label(lv_obj_t *parent, const lv_font_t *f, uint32_t col, int x
     lv_obj_set_style_text_letter_space(l, letter_space, 0);
   lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
   lv_label_set_text(l, t);
+  lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
   return l;
 }
 
@@ -255,6 +257,24 @@ inline lv_obj_t *create_gauge_arc(lv_obj_t *parent, int cx, int cy, int r, int w
   lv_obj_set_style_arc_opa(a, opa, LV_PART_INDICATOR);
   lv_obj_set_style_arc_rounded(a, false, LV_PART_INDICATOR);
   return a;
+}
+
+inline lv_obj_t *rounded_btn(lv_obj_t *parent, int x, int y, int w, int h, const char *text, uint32_t col) {
+  lv_obj_t *btn = lv_button_create(parent);
+  lv_obj_set_pos(btn, x, y);
+  lv_obj_set_size(btn, w, h);
+  lv_obj_set_style_bg_color(btn, hex(col), 0);
+  lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(btn, 8, 0);
+  lv_obj_set_style_border_width(btn, 1, 0);
+  lv_obj_set_style_border_color(btn, hex(MUTED), 0);
+  lv_obj_set_style_border_opa(btn, 100, 0);
+  lv_obj_t *lbl = lv_label_create(btn);
+  lv_label_set_text(lbl, text);
+  lv_obj_set_style_text_color(lbl, hex(FG), 0);
+  lv_obj_set_style_text_font(lbl, font.f20b, 0);
+  lv_obj_center(lbl);
+  return btn;
 }
 
 // ---------------------------------------------------------------------------
@@ -398,16 +418,131 @@ struct UI {
   int popup_active_floor = -1;          // -1 = kein Popup, 0=UG, 1=EG, 2=OG, 3=DG
   
   // Floor-Screens (Seite 4-7): Raumtemperaturen mit Gauges
-  // Struktur: floor_room_arc[floor][room] = Arc-Gauge für IST-Wert
-  // floor_room_ist_label[floor][room] = Label für IST-Temperaturtext
-  // floor_room_soll_label[floor][room] = Label für SOLL-Temperaturtext
   lv_obj_t *floor_room_arc[4][4];       // 4 Floors × 4 Räume, Gauge Arcs
   lv_obj_t *floor_room_ist_label[4][4]; // IST-Temperatur Text
   lv_obj_t *floor_room_soll_label[4][4]; // SOLL-Temperatur Text
   lv_obj_t *floor_room_ist[4][4];       // Keep for compatibility
   lv_obj_t *floor_room_soll[4][4];      // Keep for compatibility
+
+  // Navigation Buttons (unten auf jeder Seite)
+  struct BottomNav {
+    lv_obj_t *back_btn = nullptr;
+    lv_obj_t *home_btn = nullptr;
+    lv_obj_t *next_btn = nullptr;
+  };
+  BottomNav bottom_nav;
+
+  // Navigation-Kontext: welche "Themenwelt" aktiv ist
+  enum Theme { THEME_NONE = 0, THEME_PV = 1, THEME_HOME = 2, THEME_TEMP = 3 };
+  Theme active_theme = THEME_NONE;
+  int theme_screen = 0;  // Screen innerhalb der Themenwelt (0-based)
+
 };
 inline UI ui;
+
+// Event Handler Implementierungen (nach ui-Deklaration, damit ui im Scope ist)
+static void back_btn_event_handler(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    return;
+  }
+  if (g_page_temperature_obj) {
+    lv_screen_load(g_page_temperature_obj);
+  }
+}
+
+static void home_btn_event_handler(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    return;
+  }
+  if (ui.page) {
+    lv_screen_load(ui.page);
+    ui.active_theme = static_cast<dash::UI::Theme>(0);
+  }
+}
+
+static void next_btn_event_handler(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    return;
+  }
+  lv_obj_t *active = lv_screen_active();
+  if (active == ui.page3 && g_page_floor_ug_obj) {
+    lv_screen_load(g_page_floor_ug_obj);
+    ui.theme_screen = 1;
+  } else if (active == g_page_floor_ug_obj && g_page_floor_eg_obj) {
+    lv_screen_load(g_page_floor_eg_obj);
+    ui.theme_screen = 2;
+  } else if (active == g_page_floor_eg_obj && g_page_floor_og_obj) {
+    lv_screen_load(g_page_floor_og_obj);
+    ui.theme_screen = 3;
+  } else if (active == g_page_floor_og_obj && g_page_floor_dg_obj) {
+    lv_screen_load(g_page_floor_dg_obj);
+    ui.theme_screen = 4;
+  } else if (active == g_page_floor_dg_obj && ui.page3) {
+    lv_screen_load(ui.page3);
+    ui.theme_screen = 0;
+  }
+}
+
+static void back2_btn_event_handler(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    return;
+  }
+  lv_obj_t *active = lv_screen_active();
+  if (active == g_page_floor_dg_obj && ui.page3) {
+    lv_screen_load(ui.page3);
+    ui.theme_screen = 0;
+  } else if (active == g_page_floor_og_obj && g_page_floor_eg_obj) {
+    lv_screen_load(g_page_floor_eg_obj);
+    ui.theme_screen = 2;
+  } else if (active == g_page_floor_eg_obj && g_page_floor_ug_obj) {
+    lv_screen_load(g_page_floor_ug_obj);
+    ui.theme_screen = 1;
+  } else if (active == g_page_floor_ug_obj && ui.page3) {
+    lv_screen_load(ui.page3);
+    ui.theme_screen = 0;
+  }
+}
+
+static void pv_node_event_handler(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    return;
+  }
+  ESP_LOGI("dash", "PV node clicked - TODO: PV theme");
+}
+
+static void home_node_event_handler(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    return;
+  }
+  if (ui.page2) {
+    lv_screen_load(ui.page2);
+    ui.active_theme = static_cast<dash::UI::Theme>(2);
+    ui.theme_screen = 0;
+  }
+}
+
+static void wp_node_event_handler(lv_event_t *e) {
+  if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
+    return;
+  }
+  if (ui.page3) {
+    lv_screen_load(ui.page3);
+    ui.active_theme = static_cast<dash::UI::Theme>(3);
+    ui.theme_screen = 0;
+  }
+}
+
+inline void build_bottom_nav(lv_obj_t *page, bool show) {
+  if (!show) return;
+  int btn_y = 444, btn_h = 36;
+  ui.bottom_nav.back_btn = rounded_btn(page, 10, btn_y, 50, btn_h, "◄", FAINT);
+  lv_obj_add_event_cb(ui.bottom_nav.back_btn, back2_btn_event_handler, LV_EVENT_RELEASED, nullptr);
+  ui.bottom_nav.home_btn = rounded_btn(page, 215, btn_y, 50, btn_h, "⌂", FAINT);
+  lv_obj_add_event_cb(ui.bottom_nav.home_btn, home_node_event_handler, LV_EVENT_RELEASED, nullptr);
+  ui.bottom_nav.next_btn = rounded_btn(page, 420, btn_y, 50, btn_h, "►", FAINT);
+  lv_obj_add_event_cb(ui.bottom_nav.next_btn, next_btn_event_handler, LV_EVENT_RELEASED, nullptr);
+}
+
 
 inline std::array<Path, P_COUNT> paths;
 inline std::vector<Flow> flows;
@@ -670,6 +805,10 @@ inline void build_nodes(lv_obj_t *p) {
     ui.pv_icon = label(ui.g_pv, font.i28, C_PV, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U000F1A74");  // Sonne (i24→i28, y -38→-42)
     ui.pv_val = label(ui.g_pv, font.f24b, FG, n.x, n.y - 10, 90, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 76→90
     ui.pv_day = label(ui.g_pv, font.f12, MUTED, n.x, n.y + 16, 80, LV_TEXT_ALIGN_CENTER, "");  // f10b→f12, y +14→+16, w 70→80
+    // PV-Knoten klickbar machen
+    lv_obj_remove_flag(ui.g_pv, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(ui.g_pv, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(ui.g_pv, pv_node_event_handler, LV_EVENT_RELEASED, nullptr);
   }
   // Netz
   ui.g_grid = box(p, 0, 0, 480, 480);
@@ -699,6 +838,10 @@ inline void build_nodes(lv_obj_t *p) {
     ui.home_icon = label(ui.g_home, font.i28, C_HOME, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U000F1904");  // Haus (i24→i28, y -38→-42)
     ui.home_val = label(ui.g_home, font.f24b, FG, n.x, n.y - 10, 130, LV_TEXT_ALIGN_CENTER, "--");  // f32b→f24b, y -19→-10, w 116→130
     ui.home_aut = label(ui.g_home, font.f12, MUTED, n.x, n.y + 16, 110, LV_TEXT_ALIGN_CENTER, "");  // f14→f12, y +22→+16, w 100→110
+    // Haus-Knoten klickbar machen
+    lv_obj_remove_flag(ui.g_home, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(ui.g_home, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(ui.g_home, home_node_event_handler, LV_EVENT_RELEASED, nullptr);
   }
   // Akku (vereinheitlichte Struktur)
   ui.g_bat = box(p, 0, 0, 480, 480);
@@ -764,6 +907,10 @@ inline void build_nodes(lv_obj_t *p) {
     ui.boil_temp = label(ui.g_boil, font.f24b, FG, n.x + 2, n.y - 12, 70, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 60→70
     label(ui.g_boil, font.f12, MUTED, n.x + n.r + 12, n.y - 14, 80, LV_TEXT_ALIGN_LEFT, "WP", 1);  // f10b→f12, w 70→80
     ui.boil_rod = label(ui.g_boil, font.f14, MUTED, n.x + n.r + 12, n.y - 1, 80, LV_TEXT_ALIGN_LEFT, "");  // w 70→80
+    // WP-Knoten klickbar machen
+    lv_obj_remove_flag(ui.g_boil, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(ui.g_boil, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(ui.g_boil, wp_node_event_handler, LV_EVENT_RELEASED, nullptr);
   }
   // Wärmepumpe Heizung und Warmwasser Speicher (untere Ecken - kein Ring)
   ui.g_util = box(p, 0, 0, 480, 480);
@@ -775,6 +922,11 @@ inline void build_nodes(lv_obj_t *p) {
     ui.water_val = label(ui.g_util, font.f24b, FG, 434, 376, 90, LV_TEXT_ALIGN_RIGHT, "--");  // f16→f24b, y 380→376, w 80→90
     label(ui.g_util, font.f12, MUTED, 434, 398, 100, LV_TEXT_ALIGN_RIGHT, "WW SPEICHER", 1);  // f10b→f12
   }
+}
+
+inline void build_touch_handlers(lv_obj_t *p) {
+  // OBSOLET: Event-Handler sind jetzt direkt in build_nodes() implementiert
+  // Diese Funktion wird nicht mehr benötigt
 }
 
 inline void build_header(lv_obj_t *p) {
@@ -835,25 +987,6 @@ constexpr float T_MIN = -15.0f, T_MAX = 65.0f;  // Temperaturbereich für das Di
 inline int temp_chart_x(int slot) { return TX0 + (int) lroundf((TX1 - TX0) * slot / 144.0f); }
 inline int temp_chart_y(float temp) { 
   return TY0 - (int) lroundf((TY0 - TY1) * std::clamp((temp - T_MIN) / (T_MAX - T_MIN), 0.0f, 1.0f));
-}
-
-inline lv_obj_t *rounded_btn(lv_obj_t *parent, int x, int y, int w, int h, const char *text, uint32_t col) {
-  lv_obj_t *btn = lv_button_create(parent);
-  lv_obj_set_pos(btn, x, y);
-  lv_obj_set_size(btn, w, h);
-  lv_obj_set_style_bg_color(btn, hex(col), 0);
-  lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
-  lv_obj_set_style_radius(btn, 8, 0);
-  lv_obj_set_style_border_width(btn, 1, 0);
-  lv_obj_set_style_border_color(btn, hex(MUTED), 0);
-  lv_obj_set_style_border_opa(btn, 100, 0);
-  
-  lv_obj_t *lbl = lv_label_create(btn);
-  lv_label_set_text(lbl, text);
-  lv_obj_set_style_text_color(lbl, hex(FG), 0);
-  lv_obj_set_style_text_font(lbl, font.f20b, 0);
-  lv_obj_center(lbl);
-  return btn;
 }
 
 // Floor-Popup schließen
@@ -1037,6 +1170,8 @@ inline void build_page3(lv_obj_t *p) {
     ui.p3_legend_labels[i] = label(p, font.f12, MUTED, x + 14, 450, 70, LV_TEXT_ALIGN_LEFT, names[i]);
     x += 78;
   }
+  // Bottom Navigation Buttons
+  build_bottom_nav(p);
 }
 
 // Floor-Screens: Raumlisten mit Card-Layout und Temperatur-Gauges
@@ -1205,6 +1340,9 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
     ui.floor_room_ist[floor][i] = nullptr;
     ui.floor_room_soll[floor][i] = nullptr;
   }
+
+  // Bottom Navigation Buttons
+  build_bottom_nav(p);
 }
 
 inline void build_page2(lv_obj_t *p) {
@@ -1262,6 +1400,8 @@ inline void build_page2(lv_obj_t *p) {
     label(p, font.f14, MUTED, x + 20, 424, 80, LV_TEXT_ALIGN_LEFT, leg[i]);  // f12→f14
     x += i == 0 ? 54 : 96;
   }
+  // Bottom Navigation Buttons
+  build_bottom_nav(p);
 }
 
 // ---------------------------------------------------------------------------
@@ -1317,7 +1457,7 @@ inline void fps_update() {
 // ---------------------------------------------------------------------------
 // Aufbau gesamt
 // ---------------------------------------------------------------------------
-inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3, 
+inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3,
                   lv_obj_t *page_ug, lv_obj_t *page_eg, lv_obj_t *page_og, lv_obj_t *page_dg) {
   // Globale Referenzen setzen für Event-Handler
   g_page_temperature_obj = page3;
@@ -1325,7 +1465,7 @@ inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3,
   g_page_floor_eg_obj = page_eg;
   g_page_floor_og_obj = page_og;
   g_page_floor_dg_obj = page_dg;
-  
+
   ui.page = page1;
   ui.page2 = page2;
   ui.page3 = page3;
@@ -1344,6 +1484,7 @@ inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3,
   build_sky(page1);
   build_paths(page1);
   build_nodes(page1);
+  build_touch_handlers(page1);
   build_header(page1);
   build_banner(page1);
   build_burst(page1);
@@ -2037,6 +2178,14 @@ inline void slow_tick() {
   }
   if (lv_screen_active() == ui.page3) {
     update_page3();
+    return;
+  }
+
+  // Floor-Screens (pages 4-7): Raumtemperaturen bereits aktualisiert via update_floor_screens() oben
+  if (lv_screen_active() == g_page_floor_ug_obj ||
+      lv_screen_active() == g_page_floor_eg_obj ||
+      lv_screen_active() == g_page_floor_og_obj ||
+      lv_screen_active() == g_page_floor_dg_obj) {
     return;
   }
 
