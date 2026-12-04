@@ -34,6 +34,9 @@ lv_obj_t *g_page_temp_eg_obj = nullptr;
 lv_obj_t *g_page_temp_og_obj = nullptr;
 lv_obj_t *g_page_temp_dg_obj = nullptr;
 lv_obj_t *g_page_temp_diagram_obj = nullptr;
+lv_obj_t *g_page_pv_wetter_obj = nullptr;
+lv_obj_t *g_page_pv_diagram_obj = nullptr;
+lv_obj_t *g_page_v_einstellung_obj = nullptr;
 
 // Event Handler für Floor-Buttons (braucht globale Daten, da LVGL keine Lambdas mit captures akzeptiert)
 static void floor_btn_event_handler(lv_event_t *e) {
@@ -465,7 +468,25 @@ static void next_btn_event_handler(lv_event_t *e) {
     return;
   }
   lv_obj_t *active = lv_screen_active();
-  if (active == ui.temp_diagram && g_page_temp_ug_obj) {
+
+  // PV-Themenwelt Loop
+  if (active == g_page_pv_wetter_obj && g_page_pv_diagram_obj) {
+    lv_screen_load(g_page_pv_diagram_obj);
+    ui.theme_screen = 1;
+  } else if (active == g_page_pv_diagram_obj && g_page_pv_wetter_obj) {
+    lv_screen_load(g_page_pv_wetter_obj);
+    ui.theme_screen = 0;
+  }
+  // Verbrauch-Themenwelt Loop
+  else if (active == ui.verbrauch_diagram && g_page_v_einstellung_obj) {
+    lv_screen_load(g_page_v_einstellung_obj);
+    ui.theme_screen = 1;
+  } else if (active == g_page_v_einstellung_obj && ui.verbrauch_diagram) {
+    lv_screen_load(ui.verbrauch_diagram);
+    ui.theme_screen = 0;
+  }
+  // Temperatur-Themenwelt Loop
+  else if (active == ui.temp_diagram && g_page_temp_ug_obj) {
     lv_screen_load(g_page_temp_ug_obj);
     ui.theme_screen = 1;
   } else if (active == g_page_temp_ug_obj && g_page_temp_eg_obj) {
@@ -488,9 +509,27 @@ static void back2_btn_event_handler(lv_event_t *e) {
     return;
   }
   lv_obj_t *active = lv_screen_active();
-  if (active == g_page_temp_dg_obj && ui.temp_diagram) {
-    lv_screen_load(ui.temp_diagram);
+
+  // PV-Themenwelt Loop (rückwärts)
+  if (active == g_page_pv_diagram_obj && g_page_pv_wetter_obj) {
+    lv_screen_load(g_page_pv_wetter_obj);
     ui.theme_screen = 0;
+  } else if (active == g_page_pv_wetter_obj && g_page_pv_diagram_obj) {
+    lv_screen_load(g_page_pv_diagram_obj);
+    ui.theme_screen = 1;
+  }
+  // Verbrauch-Themenwelt Loop (rückwärts)
+  else if (active == g_page_v_einstellung_obj && ui.verbrauch_diagram) {
+    lv_screen_load(ui.verbrauch_diagram);
+    ui.theme_screen = 0;
+  } else if (active == ui.verbrauch_diagram && g_page_v_einstellung_obj) {
+    lv_screen_load(g_page_v_einstellung_obj);
+    ui.theme_screen = 1;
+  }
+  // Temperatur-Themenwelt Loop (rückwärts)
+  else if (active == g_page_temp_dg_obj && g_page_temp_og_obj) {
+    lv_screen_load(g_page_temp_og_obj);
+    ui.theme_screen = 3;
   } else if (active == g_page_temp_og_obj && g_page_temp_eg_obj) {
     lv_screen_load(g_page_temp_eg_obj);
     ui.theme_screen = 2;
@@ -507,7 +546,11 @@ static void pv_node_event_handler(lv_event_t *e) {
   if (lv_event_get_code(e) != LV_EVENT_RELEASED && lv_event_get_code(e) != LV_EVENT_CLICKED) {
     return;
   }
-  ESP_LOGI("dash", "PV node clicked - TODO: PV theme");
+  if (g_page_pv_wetter_obj) {
+    lv_screen_load(g_page_pv_wetter_obj);
+    ui.active_theme = static_cast<dash::UI::Theme>(1);
+    ui.theme_screen = 0;
+  }
 }
 
 static void home_node_event_handler(lv_event_t *e) {
@@ -1162,7 +1205,7 @@ inline void build_temp_diagram(lv_obj_t *p) {
   build_bottom_nav(p);
 }
 
-inline void build_temp_diagram(lv_obj_t *p) {
+inline void build_floor_screen(lv_obj_t *p, int floor) {
   const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
   int room_counts[4] = {4, 2, 4, 1};
   
@@ -1412,10 +1455,7 @@ inline void build_v_einstellung(lv_obj_t *p) {
   build_bottom_nav(p);
 }
 
-// Floor-Screens: Raumlisten mit Card-Layout und Temperatur-Gauges
-inline void build_floor_screen(lv_obj_t *p, int floor) {
-// Anteil des Bildschirms, der pro Bild neu gezeichnet wird
-// ---------------------------------------------------------------------------
+// FPS-Tracking (Leistungsdiagnose)
 inline uint32_t fps_frames = 0, fps_busy = 0, fps_t0 = 0, fps_window = 0, fps_flush = 0, fps_f0 = 0;
 inline uint64_t fps_px = 0;
 
@@ -1423,7 +1463,6 @@ inline void fps_init() {
   lv_display_t *d = lv_display_get_default();
   lv_display_add_event_cb(d, [](lv_event_t *e) {
     fps_t0 = lv_tick_get();
-    // zusammengefasste Bereiche, die LVGL in diesem Bild neu zeichnet
     auto *disp = (lv_display_t *) lv_event_get_target(e);
     for (uint32_t i = 0; i < disp->inv_p; i++)
       if (!disp->inv_area_joined[i])
@@ -1466,20 +1505,25 @@ inline void fps_update() {
 // Aufbau gesamt
 // ---------------------------------------------------------------------------
 inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3,
-                  lv_obj_t *page_temp_ug, lv_obj_t *page_temp_eg, lv_obj_t *page_temp_og, lv_obj_t *page_temp_dg) {
+                  lv_obj_t *page_temp_ug, lv_obj_t *page_temp_eg, lv_obj_t *page_temp_og, lv_obj_t *page_temp_dg,
+                  lv_obj_t *page_pv_wetter, lv_obj_t *page_pv_diagram, lv_obj_t *page_v_einstellung) {
   // Globale Referenzen setzen für Event-Handler
   g_page_temp_diagram_obj = page3;
   g_page_temp_ug_obj = page_temp_ug;
   g_page_temp_eg_obj = page_temp_eg;
   g_page_temp_og_obj = page_temp_og;
   g_page_temp_dg_obj = page_temp_dg;
+  g_page_pv_wetter_obj = page_pv_wetter;
+  g_page_pv_diagram_obj = page_pv_diagram;
+  g_page_v_einstellung_obj = page_v_einstellung;
 
   ui.page = page1;
   ui.verbrauch_diagram = page2;
   ui.temp_diagram = page3;
-  
+
   // Alle Pages vorbereiten
-  for (lv_obj_t *p : {page1, page2, page3, page_temp_ug, page_temp_eg, page_temp_og, page_temp_dg}) {
+  for (lv_obj_t *p : {page1, page2, page3, page_temp_ug, page_temp_eg, page_temp_og, page_temp_dg,
+                      page_pv_wetter, page_pv_diagram, page_v_einstellung}) {
     lv_obj_set_style_bg_color(p, hex(BG), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_all(p, 0, 0);
@@ -1487,7 +1531,7 @@ inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3,
     lv_obj_remove_flag(p, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scrollbar_mode(p, LV_SCROLLBAR_MODE_OFF);
   }
-  
+
   // Dashboard (page1) aufbauen
   build_sky(page1);
   build_paths(page1);
@@ -1496,19 +1540,26 @@ inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3,
   build_header(page1);
   build_banner(page1);
   build_burst(page1);
-  
+
   // Today-Screen (page2)
   build_verbrauch_diagram(page2);
-  
+
   // Temperature-Screen (page3)
   build_temp_diagram(page3);
-  
+
   // Floor-Screens (pages 4-7)
   build_floor_screen(page_temp_ug, 0);  // UG
   build_floor_screen(page_temp_eg, 1);  // EG
   build_floor_screen(page_temp_og, 2);  // OG
   build_floor_screen(page_temp_dg, 3);  // DG
-  
+
+  // PV-Themenwelt Screens
+  build_pv_wetter(page_pv_wetter);
+  build_pv_diagram(page_pv_diagram);
+
+  // Verbrauch-Settings Screen
+  build_v_einstellung(page_v_einstellung);
+
   for (int i = 0; i < 3; i++) {
     ui.dots[i] = box(lv_layer_top(), 0, 472, 4, 4);
     lv_obj_set_style_radius(ui.dots[i], 2, 0);

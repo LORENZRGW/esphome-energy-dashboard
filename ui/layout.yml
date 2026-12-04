@@ -109,6 +109,26 @@ lvgl:
         - button: { hidden: true }
         - label: { hidden: true, text: "" }
 
+    # PV-Themenwelt Screens
+    - id: page_pv_wetter
+      bg_color: 0x0B0D10
+      widgets:
+        - button: { hidden: true }
+        - label: { hidden: true, text: "" }
+
+    - id: page_pv_diagram
+      bg_color: 0x0B0D10
+      widgets:
+        - button: { hidden: true }
+        - label: { hidden: true, text: "" }
+
+    # Verbrauch-Settings Screen
+    - id: page_v_einstellung
+      bg_color: 0x0B0D10
+      widgets:
+        - button: { hidden: true }
+        - label: { hidden: true, text: "" }
+
   # Nach der letzten Seite wieder bei der ersten beginnen
   page_wrap: true
 
@@ -144,7 +164,8 @@ esphome:
             dash::cfg.show_fps = ${show_fps};
             dash::now_fn = []() { return id(ha_time).now(); };
             dash::build(id(page_dashboard).obj, id(page_today).obj, id(page_temperature).obj,
-                        id(page_floor_ug).obj, id(page_floor_eg).obj, id(page_floor_og).obj, id(page_floor_dg).obj);
+                        id(page_floor_ug).obj, id(page_floor_eg).obj, id(page_floor_og).obj, id(page_floor_dg).obj,
+                        id(page_pv_wetter).obj, id(page_pv_diagram).obj, id(page_v_einstellung).obj);
 
 interval:
   # Animationen (~30 Bilder/s), nur wenn die Flussseite sichtbar und das Display an ist
