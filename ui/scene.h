@@ -1100,31 +1100,19 @@ inline void show_floor_popup(int floor) {
 
 inline void build_temp_diagram(lv_obj_t *p) {
   label(p, font.f24b, FG, 22, 14, 120, LV_TEXT_ALIGN_LEFT, "Temperatur");
-  
-  // Oberer Bereich: 4 Floor-Buttons (4×1 Grid) - quadratisch mit Click-Handlern
-  const char *floor_names[4] = {"UG", "EG", "OG", "DG"};
-  for (int i = 0; i < 4; i++) {
-    int x = 22 + i * 106;  // 22, 128, 234, 340
-    int y = 58;
-    ui.p3_floor_btns[i] = rounded_btn(p, x, y, 94, 94, floor_names[i], DISC);
-    
-    // Click-Handler für jeden Floor-Button - zu Floor-Screens navigieren
-    // user_data = Floor-Index (0=UG, 1=EG, 2=OG, 3=DG)
-    lv_obj_add_event_cb(ui.p3_floor_btns[i], floor_btn_event_handler, LV_EVENT_RELEASED, (void*)(intptr_t)i);
-  }
-  
-  // Control-Buttons Reihe (unter den Floor-Buttons)
-  ui.p3_control_btns[0] = rounded_btn(p, 22, 164, 50, 36, "-", FAINT);   // Zoom out
-  ui.p3_control_btns[1] = rounded_btn(p, 78, 164, 50, 36, "+", FAINT);   // Zoom in
-  ui.p3_control_btns[2] = rounded_btn(p, 134, 164, 50, 36, "⚙", FAINT);  // Settings
-  ui.p3_control_btns[3] = rounded_btn(p, 190, 164, 50, 36, "?", FAINT);  // Info
-  
+
+  // Control-Buttons Reihe (verschoben nach oben, direkt unter Titel)
+  ui.p3_control_btns[0] = rounded_btn(p, 22, 50, 50, 36, "-", FAINT);   // Zoom out
+  ui.p3_control_btns[1] = rounded_btn(p, 78, 50, 50, 36, "+", FAINT);   // Zoom in
+  ui.p3_control_btns[2] = rounded_btn(p, 134, 50, 50, 36, "⚙", FAINT);  // Settings
+  ui.p3_control_btns[3] = rounded_btn(p, 190, 50, 50, 36, "?", FAINT);  // Info
+
   // Raster und Achsen für Temperatur-Diagramm mit Skala: 15er-Schritte von -15° bis 60°
   const float scale_temps[6] = {-15.0f, 0.0f, 15.0f, 30.0f, 45.0f, 60.0f};
   for (int i = 0; i < 6; i++) {
     float temp = scale_temps[i];
     int y = temp_chart_y(temp);
-    
+
     // 0°-Linie: dicker und heller (speziell hervorgehoben)
     if (temp == 0.0f) {
       lv_obj_t *g = box(p, TX0, y, TX1 - TX0, 2);
@@ -1135,39 +1123,39 @@ inline void build_temp_diagram(lv_obj_t *p) {
       lv_obj_set_style_bg_color(g, hex(0xFFFFFF), 0);
       lv_obj_set_style_bg_opa(g, 16, 0);
     }
-    
+
     char buf[8];
     snprintf(buf, sizeof buf, "%.0f°C", temp);
     label(p, font.f14, MUTED, TX0 - 8, y - 8, 30, LV_TEXT_ALIGN_RIGHT, buf);
   }
-  
+
   // X-Achse: Zeit-Labels für 36h (Y-Position reduziert: TY0 + 8 → TY0 + 2)
   static const char *xlab[5] = {"0h", "9h", "18h", "27h", "36h"};
   for (int h = 0; h <= 4; h++)
     label(p, font.f14, MUTED, temp_chart_x((h * 144) / 4), TY0 + 2, 50, LV_TEXT_ALIGN_CENTER, xlab[h]);
-  
+
   // Temperatur-Linien mit neuen Farben
   // Farben: Boiler (Orange), WÄPU VL (GELB), Außen (Cyan), UG Bad (Grün), EG Wohnen (Rot), DG Beratung (Lila)
   const uint32_t colors[6] = {0xFF6A2B, 0xFFD700, 0x33D6FF, 0x2EE6A6, 0xFF3D3D, 0xB57BFF};
   const char *names[6] = {"Boiler", "WÄPU VL", "Außen", "UG Bad", "EG Wohnen", "DG Beratung"};
-  
+
   ui.p3_boiler_line = line_obj(p, colors[0], 2);
   ui.p3_waepu_line = line_obj(p, colors[1], 2);
   ui.p3_outdoor_line = line_obj(p, colors[2], 2);
   ui.p3_ug_bad_line = line_obj(p, colors[3], 2);
   ui.p3_eg_wohnen_line = line_obj(p, colors[4], 2);
   ui.p3_dg_beratung_line = line_obj(p, colors[5], 2);
-  
+
   // Legende unten mit dynamischen Temperatur-Werten
-  // Y-Position 2 Zeilen tiefer: 439 → 455
+  // Y-Position 2 Zeilen tiefer: 439 → 420 (Platz für Buttons unten)
   int x = 10;
   for (int i = 0; i < 6; i++) {
-    lv_obj_t *b = box(p, x, 455, 10, 2);
+    lv_obj_t *b = box(p, x, 420, 10, 2);
     lv_obj_set_style_bg_color(b, hex(colors[i]), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
     // Label mit Platzhalter, wird in update_temp_diagram() aktualisiert
     // Breite reduziert: 90 → 70, um kompakt zu bleiben
-    ui.p3_legend_labels[i] = label(p, font.f12, MUTED, x + 14, 450, 70, LV_TEXT_ALIGN_LEFT, names[i]);
+    ui.p3_legend_labels[i] = label(p, font.f12, MUTED, x + 14, 415, 70, LV_TEXT_ALIGN_LEFT, names[i]);
     x += 78;
   }
   // Bottom Navigation Buttons
@@ -1197,10 +1185,7 @@ inline void build_floor_screen(lv_obj_t *p, int floor) {
   snprintf(buf, sizeof buf, "%02d.%02d.", t.day_of_month, t.month);
   label(p, font.f36b, FG, 460, 8, 180, LV_TEXT_ALIGN_RIGHT, buf);  // Datum - großer Font wie Seite 1
   
-  // Back-Button rechts unten
-  lv_obj_t *back_btn = rounded_btn(p, 410, 444, 50, 36, "← Zurück", FAINT);
-  lv_obj_add_event_cb(back_btn, back_btn_event_handler, LV_EVENT_RELEASED, nullptr);
-  
+
   // Raum-Daten
   struct RoomData {
     const char *name;
