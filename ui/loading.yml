@@ -39,7 +39,7 @@ interval:
           then:
             - lambda: |-
                 esphome::sensor::Sensor *sensors[] = {
-                  id(solar_power), id(grid_power), id(grid_feed_in), id(home_power),
+                  id(sh5_pv_power), id(grid_power), id(grid_feed_in), id(home_power),
                   id(battery_soc), id(battery_charge), id(battery_discharge),
                   id(gas_power), id(water_power), id(heating_rod_daily_energy),
                   id(current_home_consumption), id(current_grid_power), id(current_solar_power),

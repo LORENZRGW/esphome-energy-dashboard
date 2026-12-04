@@ -7,12 +7,14 @@ sensor:
   # =====================================================================
   # TAGESWERTE (kWh bzw. m³, täglich zurückgesetzte Utility-Meter)
   # =====================================================================
+  # SH5 PV-Leistung (W) – wird in ESPHome zu Tages-kWh integriert
+  # (SH5 hat keinen Tages-PV-Sensor, nur Lifetime in Wh)
   - platform: homeassistant
-    id: solar_power
-    entity_id: sensor.sh5_0rt_local_sh5_total_dc_energie
+    id: sh5_pv_power
+    entity_id: sensor.sh5_0rt_local_total_dc_power
     internal: true
 
-  # Zweiter Wechselrichter (optional, z. B. Anker Solarbank); wird zu PV addiert
+  # Zweiter Wechselrichter (Anker Solarbank) – Tagesertrag in kWh (hat Reset)
   - platform: homeassistant
     id: solar_power_2
     entity_id: sensor.system_solarbank_2_e1600_pro_sensor_solarbank_2_e1600_pro_energie_heute
@@ -41,10 +43,25 @@ sensor:
     entity_id: sensor.sh5_0rt_local_daily_exported_energy
     internal: true
 
-  # Home consumption today (kWh)
+  # Home consumption today (kWh) - SH5 hat KEINEN einzelnen Sensor dafür!
+  # Berechnung: PV-Direktverbrauch + Batterie-Entladung (für Haus) + PV-über-Batterie-Entladung + Grid-Import
+  # Die drei PV/Batterie-Sensoren:
+  - platform: homeassistant
+    id: home_pv_direct_consumption
+    entity_id: sensor.sh5_0rt_local_daily_direct_energy_consumption
+    internal: true
+  - platform: homeassistant
+    id: home_battery_discharge
+    entity_id: sensor.sh5_0rt_local_daily_battery_discharge
+    internal: true
+  - platform: homeassistant
+    id: home_pv_via_battery_discharge
+    entity_id: sensor.sh5_0rt_local_daily_pv_gen_battery_discharge
+    internal: true
+  # Der kombinierte Tages-Hausverbrauch wird in ESPHome berechnet (Summe oben + Grid-Import)
   - platform: homeassistant
     id: home_power
-    entity_id: sensor.sh5_0rt_local_daily_imported_energy
+    entity_id: sensor.sh5_0rt_local_daily_imported_energy  # Grid-Import als Fallback/Rest
     internal: true
 
   # Battery state of charge (%)
@@ -63,6 +80,27 @@ sensor:
   - platform: homeassistant
     id: battery_discharge
     entity_id: sensor.sh5_0rt_local_daily_battery_discharge
+    internal: true
+
+  # =====================================================================
+  # ZWEITER AKKU: Solarbank 2 E1600 Pro (1,6 kWh, Entladung bis 5%)
+  # =====================================================================
+  # SOC des zweiten Akkus (%)
+  - platform: homeassistant
+    id: battery2_soc
+    entity_id: sensor.solarbank_2_e1600_pro_ladestand
+    internal: true
+
+  # Entladung des zweiten Akkus (Lifetime-Wert, wird in ESPHome zu Tages-kWh integriert)
+  - platform: homeassistant
+    id: battery2_discharge_power
+    entity_id: sensor.solarbank_2_e1600_pro_entladung_balkon_akku
+    internal: true
+
+  # Ladung des zweiten Akkus (optional, für Vollständigkeit)
+  - platform: homeassistant
+    id: battery2_charge_power
+    entity_id: sensor.solarbank_2_e1600_pro_ladung_balkon_akku
     internal: true
 
   # Gas / water today (m³) wird Stromverbrauch heizung

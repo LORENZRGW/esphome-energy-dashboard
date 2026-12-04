@@ -10,12 +10,14 @@ esphome:
             struct Scene {
               const char *name; int min; float pv, home, rod, bat, soc, boil;
               float pv_day, hoy_day, fc, fc_tom, imp, exp, home_day, charge, discharge, rod_day, gas, water;
+              float grid_imported_day, grid_exported_day;  // Neue SH5-Sensoren
+              float sh5_pv_power;  // SH5 PV-Leistung (W) für Integration
             };
             static const Scene scenes[] = {
-              {"mittag", 767, 8400, 3900, 2100, -2300, 78, 58, 18.2, 3.2, 38, 22, 3.9, 6.8, 14.6, 4.1, 3.4, 1.6, 0.62, 0.18},
-              {"voll",   872, 7600, 1100, 0, 0, 98.6, 65, 25.9, 3.8, 38, 22, 3.9, 12.1, 17.2, 7.2, 3.4, 3.5, 0.62, 0.24},
-              {"abend", 1215, 0, 1250, 0, 1250, 64, 61, 37.1, 4.7, 38, 22, 3.9, 19.6, 26.3, 7.2, 4.8, 3.5, 1.42, 0.31},
-              {"nacht",  150, 0, 450, 0, 0, 20, 49, 0, 0, 31, 22, 0.5, 0, 0.6, 0, 0.1, 0, 0.21, 0},
+              {"mittag", 767, 8400, 3900, 2100, -2300, 78, 58, 18.2, 3.2, 38, 22, 3.9, 6.8, 14.6, 4.1, 3.4, 1.6, 0.62, 0.18, 38, 22, 8400},
+              {"voll",   872, 7600, 1100, 0, 0, 98.6, 65, 25.9, 3.8, 38, 22, 3.9, 12.1, 17.2, 7.2, 3.4, 3.5, 0.62, 0.24, 38, 22, 7600},
+              {"abend", 1215, 0, 1250, 0, 1250, 64, 61, 37.1, 4.7, 38, 22, 3.9, 19.6, 26.3, 7.2, 4.8, 3.5, 1.42, 0.31, 38, 22, 0},
+              {"nacht",  150, 0, 450, 0, 0, 20, 49, 0, 0, 31, 22, 0.5, 0, 0.6, 0, 0.1, 0, 0.21, 0, 31, 22, 0},
             };
             const char *want = getenv("DEMO_SCENE");
             const Scene *s = &scenes[0];
@@ -26,10 +28,12 @@ esphome:
             in.online = true;
             id(ha_connected) = true;
             in.pv = s->pv; in.home = s->home; in.rod = s->rod; in.bat = s->bat; in.soc = s->soc;
+            in.sh5_pv_power = s->sh5_pv_power;
             in.grid = s->home - s->pv - s->bat;
             in.boiler_temp = s->boil;
             in.pv_day = s->pv_day; in.hoy_day = s->hoy_day; in.forecast_today = s->fc; in.forecast_tomorrow = s->fc_tom;
             in.import_day = s->imp; in.export_day = s->exp; in.home_day = s->home_day;
+            in.grid_imported_day = s->grid_imported_day; in.grid_exported_day = s->grid_exported_day;
             in.charge_day = s->charge; in.discharge_day = s->discharge; in.rod_day = s->rod_day;
             in.gas_day = s->gas; in.water_day = s->water;
             dashboard::water_activity.feed(0); dashboard::water_activity.feed(s->water);

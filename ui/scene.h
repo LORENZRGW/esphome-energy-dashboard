@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <functional>
 #include <vector>
+#include <cmath>  // für log10f
 #include <lvgl.h>
 #include "src/display/lv_display_private.h"  // inv_areas: wirklich neu gezeichnete Fläche
 #include "esphome/core/helpers.h"
@@ -78,9 +79,21 @@ struct Inputs {
   // Leistung (W): grid + Bezug / - Einspeisung, bat + Entladen / - Laden
   float pv = NAN, grid = NAN, bat = NAN, home = NAN, rod = NAN;
   float soc = NAN;
-  // Tageswerte (kWh bzw. m³)
-  float pv_day = NAN, hoy_day = 0, import_day = NAN, export_day = NAN, home_day = NAN;
-  float charge_day = NAN, discharge_day = NAN, rod_day = NAN, gas_day = NAN, water_day = NAN;
+  float soc2 = NAN;  // Zweiter Akku (Solarbank 2)
+  // SH5 PV-Leistung (W) – eigene Integration zu Tages-kWh
+  float sh5_pv_power = NAN;
+  // Zweiter Akku: Entlade-/Ladeleistung (W) – eigene Integration zu Tages-kWh
+  float bat2_discharge_power = NAN;
+  float bat2_charge_power = NAN;
+  // Tageswerte (kWh bzw. m³) - starten bei 0, nicht NAN (damit Monotonie-Check x > val funktioniert)
+  float pv_day = 0, hoy_day = 0, import_day = 0, export_day = 0, home_day = 0;
+  float charge_day = 0, discharge_day = 0, rod_day = 0, gas_day = 0, water_day = 0;
+  // Zweiter Akku Tageswerte
+  float bat2_charge_day = 0, bat2_discharge_day = 0;
+  // SH5 Hausverbrauch-Komponenten (für korrekte home_day Berechnung)
+  float home_pv_direct = 0;          // PV-Direktverbrauch
+  float home_bat_discharge = 0;      // Batterie-Entladung → Haus
+  float home_pv_via_bat = 0;         // PV-über-Batterie-Entladung → Haus
   float forecast_today = NAN, forecast_tomorrow = NAN;
   // System-Temperaturen (°C)
   float waepu_vl_temp = NAN, outdoor_temp = NAN;
@@ -89,7 +102,7 @@ struct Inputs {
   float hoy_domestic_hot_water_temp = NAN;
   float import_grid_kwh = NAN;
   // Neue Tageswerte für Grid-Knoten (in kWh)
-  float grid_imported_day = NAN, grid_exported_day = NAN;
+  float grid_imported_day = 0, grid_exported_day = 0;
   
   // Alle Raum-Temperaturen (IST und SOLL) für Floor-Popups
   // UG (4 Räume)
@@ -116,6 +129,10 @@ inline Inputs in;
 struct Config {
   float threshold = 20, full_speed = 5000;
   float capacity_kwh = 9, reserve = 20;
+  // Zweiter Akku (Solarbank 2)
+  float battery2_capacity_kwh = 1.6;
+  float battery2_reserve_soc = 5;
+  float battery2_usable_kwh = 1.52;
   float price_import = 0.30f, price_export = 0.08f;
   bool show_fps = true;
 };
@@ -405,8 +422,8 @@ struct UI {
   lv_obj_t *fps = nullptr;
   // Seite 2
   lv_obj_t *p2_sub, *p2_val[4], *p2_bars[96], *p2_now, *p2_now_lbl, *p2_soc_lbl;
-  lv_obj_t *p2_pv_line, *p2_home_line, *p2_soc_line;
-  std::array<lv_point_precise_t, 96> p2_pv_pts{}, p2_home_pts{}, p2_soc_pts{};
+  lv_obj_t *p2_pv_line, *p2_home_line, *p2_grid_in_line, *p2_grid_out_line, *p2_soc_line;
+  std::array<lv_point_precise_t, 96> p2_pv_pts{}, p2_home_pts{}, p2_grid_in_pts{}, p2_grid_out_pts{}, p2_soc_pts{};
   // Seite 3 (Temperatur)
   lv_obj_t *p3_title, *p3_floor_btns[4], *p3_control_btns[4];
   lv_obj_t *p3_boiler_line, *p3_waepu_line, *p3_outdoor_line, *p3_ug_bad_line, *p3_eg_wohnen_line, *p3_dg_beratung_line;
@@ -593,6 +610,7 @@ inline std::vector<Flow> flows;
 // Angezeigte (weich nachgeführte) Werte
 struct Shown {
   float pv = 0, grid = 0, bat = 0, home = 0, rod = 0, soc = 0;
+  float soc2 = 0;  // Zweiter Akku SOC
   float bat_slow = 0;  // für die Akku-Prognose, stark geglättet
 };
 inline Shown shown;
@@ -1008,10 +1026,41 @@ inline void build_burst(lv_obj_t *p) {
 // ---------------------------------------------------------------------------
 // Aufbau Seite 2
 // ---------------------------------------------------------------------------
+// Y-Achse: symmetrisch-logarithmisch (symlog) von -5 kW bis +30 kW
+// 0-Linie bei 0 kW, SOC: 0% = 0 kW, 100% = 30 kW
 constexpr int CX0 = 50, CX1 = 452, CY0 = 359, CY1 = 150;
+constexpr float CHART_KW_MIN = -5.0f;   // -5 kW (Einspeisung)
+constexpr float CHART_KW_MAX = 30.0f;   // +30 kW (Bezug/Erzeugung)
+constexpr float CHART_LINTHRESH = 0.1f; // linearer Bereich um 0 (±0.1 kW)
+
+// Symlog-Transformation: log10(|x| + 1) mit Vorzeichen, skaliert auf [-5, 30]
+inline float symlog_scale(float kw) {
+  if (kw >= 0)
+    return log10f(kw + 1.0f);
+  else
+    return -log10f(-kw + 1.0f);
+}
+inline float symlog_max() { return log10f(CHART_KW_MAX + 1.0f); }
+inline float symlog_min() { return -log10f(-CHART_KW_MIN + 1.0f); }
+inline float symlog_range() { return symlog_max() - symlog_min(); }
+
 inline int chart_x(float slot) { return CX0 + (int) lroundf((CX1 - CX0) * slot / 96.0f); }
-inline int chart_y(float watts) { return CY0 - (int) lroundf((CY0 - CY1) * std::clamp(watts, 0.0f, 10000.0f) / 10000.0f); }
-inline int chart_ys(float soc) { return CY0 - (int) lroundf((CY0 - CY1) * std::clamp(soc, 0.0f, 100.0f) / 100.0f); }
+
+// kW -> Pixel-Y (symlog, -5 bis +30 kW)
+inline int chart_y_kw(float kw) {
+  float s = symlog_scale(std::clamp(kw, CHART_KW_MIN, CHART_KW_MAX));
+  float t = (s - symlog_min()) / symlog_range(); // 0..1
+  return CY0 - (int) lroundf((CY0 - CY1) * t);
+}
+
+// SOC 0..100% -> Pixel-Y (0% = 0 kW, 100% = 30 kW auf gleicher Skala)
+inline int chart_ys(float soc) {
+  float kw = std::clamp(soc, 0.0f, 100.0f) / 100.0f * CHART_KW_MAX; // 0..30 kW
+  return chart_y_kw(kw);
+}
+
+// 0-Linie (0 kW) in Pixel-Y
+inline int chart_y_zero() { return chart_y_kw(0.0f); }
 
 inline lv_obj_t *line_obj(lv_obj_t *p, uint32_t col, int w, lv_opa_t opa = LV_OPA_COVER) {
   lv_obj_t *l = lv_line_create(p);
@@ -1385,47 +1434,70 @@ inline void build_verbrauch_diagram(lv_obj_t *p) {
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
     label(p, font.f12, MUTED, x + 20, 86, 90, LV_TEXT_ALIGN_LEFT, names[i], 1);  // f10b→f12
   }
-  // Raster und Achsen
-  for (int k = 0; k <= 4; k++) {
-    int y = chart_y(k * 2500);
+  // Raster und Achsen (symlog: -5 bis +30 kW)
+  // Haupt-Ticks: -5, -2, -1, -0.5, 0, 1, 2, 5, 10, 20, 30
+  static const float yticks[] = {-5, -2, -1, -0.5, 0, 1, 2, 5, 10, 20, 30};
+  static const char *ytick_labels[] = {"-5", "-2", "-1", "-0,5", "0", "1", "2", "5", "10", "20", "30"};
+  for (size_t k = 0; k < sizeof(yticks)/sizeof(yticks[0]); k++) {
+    int y = chart_y_kw(yticks[k]);
     lv_obj_t *g = box(p, CX0, y, CX1 - CX0, 1);
     lv_obj_set_style_bg_color(g, hex(0xFFFFFF), 0);
-    lv_obj_set_style_bg_opa(g, 16, 0);
-    static const char *ylab[5] = {"0", "2,5", "5", "7,5", "10"};
-    label(p, font.f14, MUTED, CX0 - 8, y - 8, 30, LV_TEXT_ALIGN_RIGHT, ylab[k]);  // f12→f14
+    // 0-Linie dicker und heller
+    if (yticks[k] == 0.0f) {
+      lv_obj_set_style_bg_opa(g, 80, 0);
+      lv_obj_set_style_bg_color(g, hex(0x888888), 0);
+    } else {
+      lv_obj_set_style_bg_opa(g, 16, 0);
+    }
+    label(p, font.f12, MUTED, CX0 - 8, y - 7, 30, LV_TEXT_ALIGN_RIGHT, ytick_labels[k]);
   }
-  label(p, font.f14, MUTED, CX0 - 8, CY1 - 26, 30, LV_TEXT_ALIGN_RIGHT, "kW");  // f12→f14
+  label(p, font.f12, MUTED, CX0 - 8, CY1 - 24, 30, LV_TEXT_ALIGN_RIGHT, "kW");
   static const char *xlab[5] = {"00:00", "06:00", "12:00", "18:00", "24:00"};
   for (int h = 0; h <= 4; h++)
-    label(p, font.f14, MUTED, chart_x(h * 24), CY0 + 8, 50, LV_TEXT_ALIGN_CENTER, xlab[h]);  // f12→f14
+    label(p, font.f12, MUTED, chart_x(h * 24), CY0 + 8, 50, LV_TEXT_ALIGN_CENTER, xlab[h]);  // f12→f14
   // PV als Fläche aus schmalen Säulen
   for (int i = 0; i < 96; i++) {
     int x0 = chart_x(i), x1 = chart_x(i + 1);
-    ui.p2_bars[i] = box(p, x0, CY0, x1 - x0, 0);
+    ui.p2_bars[i] = box(p, x0, chart_y_zero(), x1 - x0, 0);
     lv_obj_set_style_bg_color(ui.p2_bars[i], hex(C_PV), 0);
     lv_obj_set_style_bg_grad_color(ui.p2_bars[i], hex(0x3A2A08), 0);
     lv_obj_set_style_bg_grad_dir(ui.p2_bars[i], LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_opa(ui.p2_bars[i], 150, 0);
     lv_obj_add_flag(ui.p2_bars[i], LV_OBJ_FLAG_HIDDEN);
   }
+  // Linien: PV, Verbrauch, Netzbezug, Einspeisung, Akku-SOC
   ui.p2_pv_line = line_obj(p, C_PV, 2);
   ui.p2_home_line = line_obj(p, C_HOME, 2);
+  ui.p2_grid_in_line = line_obj(p, C_GRID, 2);   // Netzbezug (positiv)
+  ui.p2_grid_out_line = line_obj(p, C_EXP, 2);   // Einspeisung (negativ)
   ui.p2_soc_line = line_obj(p, C_BAT, 2, 200);
-  ui.p2_soc_lbl = label(p, font.f14, C_BAT, 0, 0, 70, LV_TEXT_ALIGN_LEFT, "");  // f12→f14
+  ui.p2_soc_lbl = label(p, font.f12, C_BAT, 0, 0, 70, LV_TEXT_ALIGN_LEFT, "");  // f12→f14
   ui.p2_now = box(p, 0, CY1 - 6, 1, CY0 - CY1 + 6);
   lv_obj_set_style_bg_color(ui.p2_now, hex(0xFFFFFF), 0);
   lv_obj_set_style_bg_opa(ui.p2_now, 90, 0);
-  ui.p2_now_lbl = label(p, font.f14, FG, 0, CY1 - 24, 50, LV_TEXT_ALIGN_CENTER, "jetzt");  // f12→f14
-  // Legende (nach oben verschoben, um Platz für Buttons zu schaffen)
-  const char *leg[3] = {"PV", "Verbrauch", "Akku %"};
-  const uint32_t lcol[3] = {C_PV, C_HOME, C_BAT};
-  int x = 128;
+  ui.p2_now_lbl = label(p, font.f12, FG, 0, CY1 - 24, 50, LV_TEXT_ALIGN_CENTER, "jetzt");  // f12→f14
+  // Legende (erweitert um Netzbezug/Einspeisung) - kompakt in zwei Zeilen
+  const char *leg[5] = {"PV", "Verbrauch", "Netzbezug", "Einspeisung", "Akku %"};
+  const uint32_t lcol[5] = {C_PV, C_HOME, C_GRID, C_EXP, C_BAT};
+  // Zeile 1: PV, Verbrauch, Netzbezug
+  int x = 20;
+  int y = 406;
   for (int i = 0; i < 3; i++) {
-    lv_obj_t *b = box(p, x, 406, 14, 3);
+    lv_obj_t *b = box(p, x, y, 12, 3);
     lv_obj_set_style_bg_color(b, hex(lcol[i]), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-    label(p, font.f14, MUTED, x + 20, 399, 80, LV_TEXT_ALIGN_LEFT, leg[i]);  // f12→f14
-    x += i == 0 ? 54 : 96;
+    label(p, font.f12, MUTED, x + 16, y - 4, 70, LV_TEXT_ALIGN_LEFT, leg[i]);
+    x += i == 0 ? 50 : 95;
+  }
+  // Zeile 2: Einspeisung, Akku %
+  x = 20;
+  y = 420;
+  for (int i = 3; i < 5; i++) {
+    lv_obj_t *b = box(p, x, y, 12, 3);
+    lv_obj_set_style_bg_color(b, hex(lcol[i]), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    label(p, font.f12, MUTED, x + 16, y - 4, 70, LV_TEXT_ALIGN_LEFT, leg[i]);
+    x += 100;
   }
   // Bottom Navigation Buttons
   build_bottom_nav(p);
@@ -1698,7 +1770,19 @@ inline void step_flows(float dt) {
 }
 
 inline void step_battery(float dt) {
-  float soc = std::clamp(shown.soc, 0.0f, 100.0f);
+  // Kombinierter SOC für Anzeige
+  float soc = 0;
+  float main_cap = cfg.capacity_kwh;
+  float bat2_usable = cfg.battery2_usable_kwh;
+  float total_cap = main_cap + bat2_usable;
+  if (!std::isnan(shown.soc) && !std::isnan(shown.soc2)) {
+    soc = (main_cap * shown.soc + bat2_usable * shown.soc2) / total_cap;
+  } else if (!std::isnan(shown.soc)) {
+    soc = shown.soc;
+  } else if (!std::isnan(shown.soc2)) {
+    soc = shown.soc2;
+  }
+  soc = std::clamp(soc, 0.0f, 100.0f);
   bool full = soc >= 99.5f;
   wave_front = fmodf(wave_front + dt * (full ? 6 : 15), 48);
   wave_back = fmodf(wave_back + dt * (full ? 4 : 9), 64);
@@ -1811,13 +1895,26 @@ inline void step_numbers() {
   // Haus
   fmt_power(buf, sizeof buf, shown.home);
   set_text(ui.home_val, buf);
-  // Akku
-  snprintf(buf, sizeof buf, "%d %%", (int) lroundf(std::clamp(shown.soc, 0.0f, 100.0f)));
+  // Akku - kombinierter SOC
+  float soc_combined = 0;
+  float main_cap = cfg.capacity_kwh;
+  float bat2_usable = cfg.battery2_usable_kwh;
+  float total_cap = main_cap + bat2_usable;
+  if (!std::isnan(shown.soc) && !std::isnan(shown.soc2)) {
+    soc_combined = (main_cap * shown.soc + bat2_usable * shown.soc2) / total_cap;
+  } else if (!std::isnan(shown.soc)) {
+    soc_combined = shown.soc;
+  } else if (!std::isnan(shown.soc2)) {
+    soc_combined = shown.soc2;
+  }
+  snprintf(buf, sizeof buf, "%d %%", (int) lroundf(std::clamp(soc_combined, 0.0f, 100.0f)));
   set_text(ui.bat_soc, buf);
-  if (std::fabs(shown.bat) > cfg.threshold) {
+  // Kombinierte Akku-Leistung: Hauptakku + Zweiter Akku (Entladung - Ladung)
+  float bat_combined = shown.bat + nz(in.bat2_discharge_power) - nz(in.bat2_charge_power);
+  if (std::fabs(bat_combined) > cfg.threshold) {
     char p[16];
-    fmt_power(p, sizeof p, shown.bat);
-    snprintf(buf, sizeof buf, "%s%s", shown.bat < 0 ? "+" : "−", p);
+    fmt_power(p, sizeof p, bat_combined);
+    snprintf(buf, sizeof buf, "%s%s", bat_combined < 0 ? "+" : "−", p);
   } else {
     snprintf(buf, sizeof buf, "AKKU");
   }
@@ -1838,6 +1935,23 @@ inline void tick() {
   shown.home += ((on ? nz(in.home) : 0) - shown.home) * k;
   shown.rod += ((on ? nz(in.import_grid_kwh) : 0) - shown.rod) * k;  // WP: Netzbezug-Leistung in W
   shown.soc += (nz(in.soc) - shown.soc) * k;
+  shown.soc2 += (nz(in.soc2) - shown.soc2) * k;  // Zweiter Akku SOC
+
+  // SH5 PV-Tagesertrag selbst integrieren (W → kWh)
+  // dt in Sekunden → Wh = W * dt/3600 → kWh = W * dt/3600000
+  if (on && !std::isnan(in.sh5_pv_power) && in.sh5_pv_power > 0) {
+    in.pv_day += nz(in.sh5_pv_power) * dt / 3600000.0f;
+  }
+
+  // Zweiter Akku (Solarbank 2): Entladung integrieren (Lifetime W → Tages-kWh)
+  // Sensor ist Lifetime-Wert, resettet nachts - wir integrieren nur positive Änderungen
+  if (on && !std::isnan(in.bat2_discharge_power) && in.bat2_discharge_power > 0) {
+    in.bat2_discharge_day += nz(in.bat2_discharge_power) * dt / 3600000.0f;
+  }
+  // Zweiter Akku: Ladung integrieren
+  if (on && !std::isnan(in.bat2_charge_power) && in.bat2_charge_power > 0) {
+    in.bat2_charge_day += nz(in.bat2_charge_power) * dt / 3600000.0f;
+  }
 
   // Akku voll -> einmal feiern
   static bool was_full = true;
@@ -2040,13 +2154,25 @@ inline void update_verbrauch_diagram() {
   float pv_day = nz(in.pv_day) + nz(in.hoy_day);
   dashboard::fmt_num(buf, sizeof buf, pv_day, 1, " kWh");
   set_text(ui.p2_val[0], buf);
-  dashboard::fmt_num(buf, sizeof buf, nz(in.home_day), 1, " kWh");
-  set_text(ui.p2_val[1], buf);
+  
+  // Verwende neue SH5-Sensoren für Grid-Import/Export (falls verfügbar), sonst Fallback auf alte Sensoren
+  float grid_imported = std::isnan(in.grid_imported_day) ? nz(in.import_day) : nz(in.grid_imported_day);
+  float grid_exported = std::isnan(in.grid_exported_day) ? nz(in.export_day) : nz(in.grid_exported_day);
   float home = nz(in.home_day);
-  int aut = home > 0.05f ? (int) lroundf(std::clamp(100 * (1 - nz(in.import_day) / home), 0.0f, 100.0f)) : 0;
+  
+  // Fallback: Wenn home_day nicht verfügbar (NaN/0), berechne aus Bilanz
+  if (home < 0.01f) {
+    float bat_charge = nz(in.charge_day);
+    float bat_discharge = std::max(nz(in.discharge_day), 0.0f);
+    home = std::max(pv_day - bat_charge - grid_exported + bat_discharge + grid_imported, 0.0f);
+  }
+  
+  dashboard::fmt_num(buf, sizeof buf, home, 1, " kWh");
+  set_text(ui.p2_val[1], buf);
+  int aut = home > 0.05f ? (int) lroundf(std::clamp(100 * (1 - grid_imported / home), 0.0f, 100.0f)) : 0;
   snprintf(buf, sizeof buf, "%d %%", aut);
   set_text(ui.p2_val[2], buf);
-  dashboard::fmt_num(buf, sizeof buf, nz(in.export_day), 1, " kWh");
+  dashboard::fmt_num(buf, sizeof buf, grid_exported, 1, " kWh");
   set_text(ui.p2_val[3], buf);
   if (!std::isnan(in.forecast_today)) {
     char f[16];
@@ -2060,20 +2186,33 @@ inline void update_verbrauch_diagram() {
       set_visible(ui.p2_bars[i], false);
       continue;
     }
-    int y = chart_y(hist.pv[i]);
-    int h = CY0 - y;
-    lv_obj_set_y(ui.p2_bars[i], y);
-    lv_obj_set_height(ui.p2_bars[i], h);
-    set_visible(ui.p2_bars[i], h > 0);
+    // PV: Watts -> kW, dann symlog
+    float pv_kw = hist.pv[i] / 1000.0f;
+    int y_pv = chart_y_kw(pv_kw);
+    int h = chart_y_zero() - y_pv;  // Höhe von 0-Linie aus
+    lv_obj_set_y(ui.p2_bars[i], y_pv);
+    lv_obj_set_height(ui.p2_bars[i], std::abs(h));
+    set_visible(ui.p2_bars[i], pv_kw > 0.01f);
     float x = chart_x(i + 0.5f);
-    ui.p2_pv_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) y};
-    ui.p2_home_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) chart_y(hist.home[i])};
+    ui.p2_pv_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) y_pv};
+    // Verbrauch: Watts -> kW
+    float home_kw = hist.home[i] / 1000.0f;
+    ui.p2_home_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) chart_y_kw(home_kw)};
+    // Netzbezug/Einspeisung schätzen (ohne Batt.: grid = home - pv)
+    float grid_kw = (hist.home[i] - hist.pv[i]) / 1000.0f;
+    float grid_in_kw = std::max(grid_kw, 0.0f);   // Netzbezug (positiv)
+    float grid_out_kw = std::min(grid_kw, 0.0f);  // Einspeisung (negativ)
+    ui.p2_grid_in_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) chart_y_kw(grid_in_kw)};
+    ui.p2_grid_out_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) chart_y_kw(grid_out_kw)};
+    // SOC: 0% = 0 kW, 100% = 30 kW
     ui.p2_soc_pts[n] = {(lv_value_precise_t) x, (lv_value_precise_t) chart_ys(hist.soc[i])};
     n++;
     last = i;
   }
   lv_line_set_points(ui.p2_pv_line, ui.p2_pv_pts.data(), n);
   lv_line_set_points(ui.p2_home_line, ui.p2_home_pts.data(), n);
+  lv_line_set_points(ui.p2_grid_in_line, ui.p2_grid_in_pts.data(), n);
+  lv_line_set_points(ui.p2_grid_out_line, ui.p2_grid_out_pts.data(), n);
   lv_line_set_points(ui.p2_soc_line, ui.p2_soc_pts.data(), n);
   if (last >= 0) {
     snprintf(buf, sizeof buf, "Akku %d %%", hist.soc[last]);
@@ -2266,20 +2405,35 @@ inline void slow_tick() {
   }
 
   // Geld: eigener Verbrauch spart den Bezugspreis, Einspeisung bringt die Vergütung
-  float home_day = nz(in.home_day), imp = nz(in.import_day), exp = nz(in.export_day);
-  float saved = std::max(home_day - imp, 0.0f) * cfg.price_import + exp * cfg.price_export;
+  // Verwende neue SH5-Sensoren für Grid-Import/Export (falls verfügbar), sonst Fallback auf alte Sensoren
+  float grid_imported = std::isnan(in.grid_imported_day) ? nz(in.import_day) : nz(in.grid_imported_day);
+  float grid_exported = std::isnan(in.grid_exported_day) ? nz(in.export_day) : nz(in.grid_exported_day);
+  float home_day = nz(in.home_day);
+  
+  // Fallback: Wenn home_day nicht verfügbar (NaN/0), berechne aus Bilanz:
+  // Home = PV_direkt + Bat_Entladung + Grid_Import
+  // PV_direkt = PV_total - PV_nach_Bat - PV_ins_Netz ≈ PV_total - Bat_Ladung - Grid_Export
+  if (home_day < 0.01f) {
+    float pv_total = nz(in.pv_day) + nz(in.hoy_day);
+    float bat_charge = nz(in.charge_day);
+    float bat_discharge = std::max(nz(in.discharge_day), 0.0f);
+    home_day = std::max(pv_total - bat_charge - grid_exported + bat_discharge + grid_imported, 0.0f);
+  }
+  
+  float saved = std::max(home_day - grid_imported, 0.0f) * cfg.price_import + grid_exported * cfg.price_export;
   snprintf(buf, sizeof buf, "+%.2f €", saved);
   dashboard::comma(buf);
   set_text(ui.money, buf);
 
   // Haus: Autarkie und Tagesmix PV/Akku/Netz
-  int aut = home_day > 0.05f ? (int) lroundf(std::clamp(100 * (1 - imp / home_day), 0.0f, 100.0f)) : 0;
+  int aut = home_day > 0.05f ? (int) lroundf(std::clamp(100 * (1 - grid_imported / home_day), 0.0f, 100.0f)) : 0;
   snprintf(buf, sizeof buf, "Autarkie %d %%", aut);
   set_text(ui.home_aut, buf);
   lv_obj_set_style_text_color(ui.home_aut, hex(aut >= 90 ? C_HOME : MUTED), 0);
   float pv_total = nz(in.pv_day) + nz(in.hoy_day);
-  float bat_share = std::max(nz(in.discharge_day), 0.0f);
-  float pv_share = std::clamp(pv_total - exp - nz(in.charge_day), 0.0f, home_day);
+  // Bat-Entladung: Hauptakku + Zweiter Akku (Solarbank 2)
+  float bat_share = std::max(nz(in.discharge_day), 0.0f) + std::max(nz(in.bat2_discharge_day), 0.0f);
+  float pv_share = std::clamp(pv_total - grid_exported - nz(in.charge_day) - nz(in.bat2_charge_day), 0.0f, home_day);
   if (home_day > 0.01f) {
     int a_pv = (int) (pv_share / home_day * 360), a_bat = (int) (bat_share / home_day * 360);
     a_pv = std::min(a_pv, 360);
@@ -2315,10 +2469,23 @@ inline void slow_tick() {
   dashboard::fmt_num(buf, sizeof buf, nz(in.grid_exported_day), 1, " kWh");
   set_text(ui.grid_out, buf);
 
-  // Akku-Prognose
-  dashboard::battery_eta(buf, sizeof buf, in.soc, shown.bat_slow, cfg.capacity_kwh, cfg.reserve, now_minutes());
+  // Akku-Prognose (kombiniert)
+  float soc_combined = 0;
+  float main_cap = cfg.capacity_kwh;
+  float bat2_usable = cfg.battery2_usable_kwh;
+  float total_cap = main_cap + bat2_usable;
+  if (!std::isnan(in.soc) && !std::isnan(in.soc2)) {
+    soc_combined = (main_cap * in.soc + bat2_usable * in.soc2) / total_cap;
+  } else if (!std::isnan(in.soc)) {
+    soc_combined = in.soc;
+  } else if (!std::isnan(in.soc2)) {
+    soc_combined = in.soc2;
+  }
+  // Kombinierte Akku-Leistung für Prognose (Hauptakku + Zweiter Akku Entladung/Ladung)
+  float bat_combined = shown.bat_slow + nz(in.bat2_discharge_power) - nz(in.bat2_charge_power);
+  dashboard::battery_eta(buf, sizeof buf, soc_combined, bat_combined, total_cap, cfg.battery2_reserve_soc, now_minutes());
   set_text(ui.bat_eta, buf);
-  lv_obj_set_style_text_color(ui.bat_eta, hex(nz(in.soc) >= 99.5f ? C_BAT : MUTED), 0);
+  lv_obj_set_style_text_color(ui.bat_eta, hex(soc_combined >= 99.5f ? C_BAT : MUTED), 0);
 
   // Wärmepumpe: Farbe nach Netzstrom-Bezug (0 W blau ... 20000 W/20 kW orange)
   if (!std::isnan(in.import_grid_kwh)) {
