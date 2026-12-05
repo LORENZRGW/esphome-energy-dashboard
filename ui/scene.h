@@ -133,6 +133,10 @@ struct Config {
   float battery2_capacity_kwh = 1.6;
   float battery2_reserve_soc = 5;
   float battery2_usable_kwh = 1.52;
+  // PV-Felder Maximalerträge (W)
+  float pv_max_south_w = 4500;
+  float pv_max_north_w = 2500;
+  float pv_max_balcony_w = 1700;
   float price_import = 0.30f, price_export = 0.08f;
   bool show_fps = true;
 };
@@ -403,7 +407,7 @@ struct UI {
   lv_obj_t *clock = nullptr, *date = nullptr, *weekday = nullptr, *money = nullptr, *money_sub = nullptr;
   // Knoten
   lv_obj_t *g_pv = nullptr, *g_grid = nullptr, *g_home = nullptr, *g_bat = nullptr, *g_boil = nullptr, *g_util = nullptr;
-  lv_obj_t *pv_disc, *pv_ring, *pv_icon, *pv_val, *pv_day;
+  lv_obj_t *pv_disc, *pv_ring, *pv_util_gauge, *pv_icon, *pv_val, *pv_day;
   lv_obj_t *grid_disc, *grid_icon, *grid_val, *grid_state, *grid_in, *grid_out;
   lv_obj_t *home_icon, *home_mix[3], *home_val, *home_aut, *home_disc;
   lv_obj_t *bat_wave_back, *bat_wave_front, *bat_ring, *bat_icon, *bat_soc, *bat_pow, *bat_eta;
@@ -864,6 +868,12 @@ inline void build_nodes(lv_obj_t *p) {
     ui.pv_disc = disc(ui.g_pv, n.x, n.y, n.r, DISC);
     ring_border(ui.pv_disc, C_PV, 50, 2);
     ui.pv_ring = arc(ui.g_pv, n.x, n.y, n.r, 4, C_PV, LV_OPA_COVER);
+    // PV-Auslastungs-Gauge: äußerer Ring (Radius n.r + 8, Breite 6)
+    ui.pv_util_gauge = arc(ui.g_pv, n.x, n.y, n.r + 8, 6, 0xFFFFFF, 40);
+    lv_arc_set_rotation(ui.pv_util_gauge, 270);
+    lv_arc_set_bg_angles(ui.pv_util_gauge, 0, 360);
+    lv_arc_set_angles(ui.pv_util_gauge, 0, 0);
+    lv_obj_set_style_arc_rounded(ui.pv_util_gauge, false, LV_PART_INDICATOR);
     ui.pv_icon = label(ui.g_pv, font.i28, C_PV, n.x, n.y - 42, 36, LV_TEXT_ALIGN_CENTER, "\U000F1A74");  // Sonne (i24→i28, y -38→-42)
     ui.pv_val = label(ui.g_pv, font.f24b, FG, n.x, n.y - 10, 90, LV_TEXT_ALIGN_CENTER, "--");  // f20b→f24b, w 76→90
     ui.pv_day = label(ui.g_pv, font.f12, MUTED, n.x, n.y + 16, 80, LV_TEXT_ALIGN_CENTER, "");  // f10b→f12, y +14→+16, w 70→80
@@ -1608,6 +1618,15 @@ inline void build(lv_obj_t *page1, lv_obj_t *page2, lv_obj_t *page3,
   build_sky(page1);
   build_paths(page1);
   build_nodes(page1);
+  // Pfade NACH Nodes in den Vordergrund holen (z-Order Fix)
+  for (auto &pa : paths) {
+    lv_obj_move_foreground(pa.line);
+    lv_obj_move_foreground(pa.glow);
+  }
+  // Battery Wave & Bubbles VOR Pfade holen (z-Order Fix)
+  lv_obj_move_foreground(ui.bat_wave_back);
+  lv_obj_move_foreground(ui.bat_wave_front);
+  for (auto &b : ui.bubbles) lv_obj_move_foreground(b);
   build_touch_handlers(page1);
   build_header(page1);
   build_banner(page1);
@@ -1943,15 +1962,8 @@ inline void tick() {
     in.pv_day += nz(in.sh5_pv_power) * dt / 3600000.0f;
   }
 
-  // Zweiter Akku (Solarbank 2): Entladung integrieren (Lifetime W → Tages-kWh)
-  // Sensor ist Lifetime-Wert, resettet nachts - wir integrieren nur positive Änderungen
-  if (on && !std::isnan(in.bat2_discharge_power) && in.bat2_discharge_power > 0) {
-    in.bat2_discharge_day += nz(in.bat2_discharge_power) * dt / 3600000.0f;
-  }
-  // Zweiter Akku: Ladung integrieren
-  if (on && !std::isnan(in.bat2_charge_power) && in.bat2_charge_power > 0) {
-    in.bat2_charge_day += nz(in.bat2_charge_power) * dt / 3600000.0f;
-  }
+  // Tageswerte für Akku 2 kommen direkt aus HA-Sensoren (Tages-kWh, resettet täglich)
+  // Keine Integration nötig - Bindings aktualisieren bat2_discharge_day / bat2_charge_day direkt
 
   // Akku voll -> einmal feiern
   static bool was_full = true;
@@ -2408,16 +2420,19 @@ inline void slow_tick() {
   // Verwende neue SH5-Sensoren für Grid-Import/Export (falls verfügbar), sonst Fallback auf alte Sensoren
   float grid_imported = std::isnan(in.grid_imported_day) ? nz(in.import_day) : nz(in.grid_imported_day);
   float grid_exported = std::isnan(in.grid_exported_day) ? nz(in.export_day) : nz(in.grid_exported_day);
-  float home_day = nz(in.home_day);
   
-  // Fallback: Wenn home_day nicht verfügbar (NaN/0), berechne aus Bilanz:
+  // home_day: Bevorzuge Bilanz-Berechnung (robuster als HA-Sensor, der oft Grid-Import liefert)
   // Home = PV_direkt + Bat_Entladung + Grid_Import
   // PV_direkt = PV_total - PV_nach_Bat - PV_ins_Netz ≈ PV_total - Bat_Ladung - Grid_Export
-  if (home_day < 0.01f) {
-    float pv_total = nz(in.pv_day) + nz(in.hoy_day);
-    float bat_charge = nz(in.charge_day);
-    float bat_discharge = std::max(nz(in.discharge_day), 0.0f);
-    home_day = std::max(pv_total - bat_charge - grid_exported + bat_discharge + grid_imported, 0.0f);
+  float pv_total = nz(in.pv_day) + nz(in.hoy_day);
+  float bat_charge = nz(in.charge_day) + nz(in.bat2_charge_day);
+  float bat_discharge = std::max(nz(in.discharge_day), 0.0f) + std::max(nz(in.bat2_discharge_day), 0.0f);
+  float home_day = std::max(pv_total - bat_charge - grid_exported + bat_discharge + grid_imported, 0.0f);
+  
+  // HA-Sensor home_day nur nutzen, wenn plausibel (> 0 und im Bereich der Bilanz)
+  float ha_home_day = nz(in.home_day);
+  if (ha_home_day > 0.01f && ha_home_day > home_day * 0.5f && ha_home_day < home_day * 2.0f) {
+    home_day = ha_home_day;
   }
   
   float saved = std::max(home_day - grid_imported, 0.0f) * cfg.price_import + grid_exported * cfg.price_export;
@@ -2430,7 +2445,7 @@ inline void slow_tick() {
   snprintf(buf, sizeof buf, "Autarkie %d %%", aut);
   set_text(ui.home_aut, buf);
   lv_obj_set_style_text_color(ui.home_aut, hex(aut >= 90 ? C_HOME : MUTED), 0);
-  float pv_total = nz(in.pv_day) + nz(in.hoy_day);
+  // pv_total bereits oben berechnet (Zeile ~2427)
   // Bat-Entladung: Hauptakku + Zweiter Akku (Solarbank 2)
   float bat_share = std::max(nz(in.discharge_day), 0.0f) + std::max(nz(in.bat2_discharge_day), 0.0f);
   float pv_share = std::clamp(pv_total - grid_exported - nz(in.charge_day) - nz(in.bat2_charge_day), 0.0f, home_day);
@@ -2454,6 +2469,16 @@ inline void slow_tick() {
     arc_span(ui.pv_ring, 0, (int) (std::clamp(pv_total / in.forecast_today, 0.0f, 1.0f) * 360));
   else
     set_visible(ui.pv_ring, false);
+
+  // PV-Auslastungs-Gauge: Aktuelle PV-Leistung / Maximalertrag aller Felder
+  float pv_max_total = cfg.pv_max_south_w + cfg.pv_max_north_w + cfg.pv_max_balcony_w;  // 8700 W
+  if (pv_max_total > 0) {
+    float util = std::clamp(nz(shown.pv) / pv_max_total, 0.0f, 1.0f);
+    arc_span(ui.pv_util_gauge, 0, (int) (util * 360));
+    // Farbe je nach Auslastung: grün < 50%, gelb < 80%, rot >= 80%
+    uint32_t gauge_col = util < 0.5f ? 0x2EE6A6 : (util < 0.8f ? 0xFFB627 : 0xFF5252);
+    lv_obj_set_style_arc_color(ui.pv_util_gauge, hex(gauge_col), LV_PART_INDICATOR);
+  }
 
   // Netz: Richtung und Tageswerte (neue SH5-Sensoren)
   float grid = nz(in.grid);

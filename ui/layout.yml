@@ -162,6 +162,9 @@ esphome:
             dash::cfg.battery2_capacity_kwh = ${battery2_capacity_kwh};
             dash::cfg.battery2_reserve_soc = ${battery2_reserve_soc};
             dash::cfg.battery2_usable_kwh = ${battery2_usable_kwh};
+            dash::cfg.pv_max_south_w = ${pv_max_south_w};
+            dash::cfg.pv_max_north_w = ${pv_max_north_w};
+            dash::cfg.pv_max_balcony_w = ${pv_max_balcony_w};
             dash::cfg.price_import = ${price_import};
             dash::cfg.price_export = ${price_export};
             dash::cfg.show_fps = ${show_fps};

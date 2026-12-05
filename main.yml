@@ -14,6 +14,10 @@ substitutions:
   battery2_reserve_soc: "5"
   # Nutzbare Kapazität des zweiten Akkus (kWh, nach Reserve-Abzug)
   battery2_usable_kwh: "1.52"
+  # PV-Felder Maximalerträge (W) für Auslastungs-Anzeige am PV-Knoten
+  pv_max_south_w: "4500"
+  pv_max_north_w: "2500"
+  pv_max_balcony_w: "1700"
   # Strompreise (€/kWh) für "heute gespart": Bezug und Einspeisevergütung
   price_import: "0.2957"
   price_export: "0.0786"

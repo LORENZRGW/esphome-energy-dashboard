@@ -15,10 +15,16 @@ sensor:
     on_value: [lambda: "dash::in.soc = x;"]
   - id: !extend battery2_soc
     on_value: [lambda: "dash::in.soc2 = x;"]
-  - id: !extend battery2_discharge_power
-    on_value: [lambda: "dash::in.bat2_discharge_power = x;"]
-  - id: !extend battery2_charge_power
-    on_value: [lambda: "dash::in.bat2_charge_power = x;"]
+  - id: !extend battery2_power
+    # Solarbank 2 Live-Leistung (kW, signed): Entladen=negativ, Laden=positiv
+    # Unsere Konvention: discharge_power > 0, charge_power > 0
+    on_value: [lambda: "float p = x * 1000.0f; if (p < 0) { dash::in.bat2_discharge_power = -p; dash::in.bat2_charge_power = 0; } else { dash::in.bat2_discharge_power = 0; dash::in.bat2_charge_power = p; }"]
+  - id: !extend battery2_discharge_day_sensor
+    # Tages-Entladung kWh direkt aus HA (monoton steigend, resettet täglich)
+    on_value: [lambda: "if (!std::isnan(x) && x > dash::in.bat2_discharge_day) dash::in.bat2_discharge_day = x;"]
+  - id: !extend battery2_charge_day_sensor
+    # Tages-Ladung kWh direkt aus HA (monoton steigend, resettet täglich)
+    on_value: [lambda: "if (!std::isnan(x) && x > dash::in.bat2_charge_day) dash::in.bat2_charge_day = x;"]
   - id: !extend boiler_temperature
     on_value: [lambda: "dash::in.boiler_temp = x;"]
   - id: !extend waepu_vl_temperature

@@ -91,15 +91,23 @@ sensor:
     entity_id: sensor.solarbank_2_e1600_pro_ladestand
     internal: true
 
-  # Entladung des zweiten Akkus (Lifetime-Wert, wird in ESPHome zu Tages-kWh integriert)
+  # Live-Leistung (kW, signed): ENTLADEN = negativ (z.B. -1.2), LADEN = positiv (z.B. +0.8)
+  # Binding (ui/bindings.yml) dreht Vorzeichen um für unsere interne Konvention:
+  #   Sensor negativ (Entladen)  ->  bat2_discharge_power = positiv, bat2_charge_power = 0
+  #   Sensor positiv (Laden)     ->  bat2_discharge_power = 0, bat2_charge_power = positiv
   - platform: homeassistant
-    id: battery2_discharge_power
+    id: battery2_power
+    entity_id: sensor.solarbank_2_e1600_pro_akkuleistung
+    internal: true
+
+  # Tages-Energien (kWh, resettet täglich in HA) - für Tageswerte direkt nutzen
+  - platform: homeassistant
+    id: battery2_discharge_day_sensor
     entity_id: sensor.solarbank_2_e1600_pro_entladung_balkon_akku
     internal: true
 
-  # Ladung des zweiten Akkus (optional, für Vollständigkeit)
   - platform: homeassistant
-    id: battery2_charge_power
+    id: battery2_charge_day_sensor
     entity_id: sensor.solarbank_2_e1600_pro_ladung_balkon_akku
     internal: true
 
