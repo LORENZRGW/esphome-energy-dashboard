@@ -23,6 +23,8 @@ substitutions:
   price_export: "0.0786"
   # FPS-Anzeige unten links (fps · ms pro Bild · Anteil neu gezeichnet)
   show_fps: "true"
+  # Debug-Modus: "off", "ring", "flows", "all"
+  debug_mode: "ring"
 
 esphome:
   name: "energy-dashboard"
@@ -30,10 +32,14 @@ esphome:
   includes:
     - ui/dashboard.h
     - ui/scene.h
+    - ui/debug.h
   build_flags:
     # Mehr Platz für einzelne neu zu zeichnende Bereiche. Mit dem Standard (32)
     # zeichnet LVGL bei vielen kleinen bewegten Objekten den ganzen Bildschirm neu.
     - -DLV_INV_BUF_SIZE=128
+  platformio_options:
+    # Flash-Größe explizit setzen (verhindert "detect" Fehler bei neueren esptool Versionen)
+    board_build.flash_size: 16MB
 
 packages:
   hardware: !include base/hardware.yml

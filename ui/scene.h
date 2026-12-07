@@ -22,6 +22,7 @@
 #include "esphome/core/preferences.h"
 #include "esphome/core/time.h"
 #include "dashboard.h"
+#include "debug.h"
 
 namespace dash {
 
@@ -85,6 +86,8 @@ struct Inputs {
   // Zweiter Akku: Entlade-/Ladeleistung (W) – eigene Integration zu Tages-kWh
   float bat2_discharge_power = NAN;
   float bat2_charge_power = NAN;
+  // Zweiter Akku: Live-Leistung (signed: negativ=Entladen, positiv=Laden)
+  float bat2_power = NAN;
   // Tageswerte (kWh bzw. m³) - starten bei 0, nicht NAN (damit Monotonie-Check x > val funktioniert)
   float pv_day = 0, hoy_day = 0, import_day = 0, export_day = 0, home_day = 0;
   float charge_day = 0, discharge_day = 0, rod_day = 0, gas_day = 0, water_day = 0;
@@ -94,6 +97,7 @@ struct Inputs {
   float home_pv_direct = 0;          // PV-Direktverbrauch
   float home_bat_discharge = 0;      // Batterie-Entladung → Haus
   float home_pv_via_bat = 0;         // PV-über-Batterie-Entladung → Haus
+  float home_sb2_house = 0;          // Solarbank 2 Hausverbrauch
   float forecast_today = NAN, forecast_tomorrow = NAN;
   // System-Temperaturen (°C)
   float waepu_vl_temp = NAN, outdoor_temp = NAN;
@@ -2374,6 +2378,10 @@ inline void update_floor_screens() {
 inline void on_page_change() { slow_tick(); }
 
 inline void slow_tick() {
+  // Display aus? Keine schweren Updates nötig
+  if (!id(display_backlight).current_values.is_on())
+    return;
+
   char buf[48];
   hist_sample();
   temp_hist_sample();
@@ -2422,12 +2430,23 @@ inline void slow_tick() {
   float grid_exported = std::isnan(in.grid_exported_day) ? nz(in.export_day) : nz(in.grid_exported_day);
   
   // home_day: Bevorzuge Bilanz-Berechnung (robuster als HA-Sensor, der oft Grid-Import liefert)
-  // Home = PV_direkt + Bat_Entladung + Grid_Import
+  // Home = PV-Direkt + BAT1-Entladung + BAT2-Entladung + PV-über-Bat + Grid-Import + SB2-Hausverbrauch
   // PV_direkt = PV_total - PV_nach_Bat - PV_ins_Netz ≈ PV_total - Bat_Ladung - Grid_Export
   float pv_total = nz(in.pv_day) + nz(in.hoy_day);
   float bat_charge = nz(in.charge_day) + nz(in.bat2_charge_day);
   float bat_discharge = std::max(nz(in.discharge_day), 0.0f) + std::max(nz(in.bat2_discharge_day), 0.0f);
-  float home_day = std::max(pv_total - bat_charge - grid_exported + bat_discharge + grid_imported, 0.0f);
+  
+  // SB2 Hausverbrauch: HA-Tageswert nutzen (resettet täglich in HA), NICHT Live-Integration
+  // sensor.solarbank_2_e1600_pro_hausverbrauch_energie_tageswert -> in.home_sb2_house
+  float sb2_house = nz(in.home_sb2_house);  // Tageswert in kWh, resettet nachts
+
+  // DEBUG: Logge alle Rohwerte vor der Berechnung
+  ESP_LOGD("ring", "HOME_DAY CALC: pv_total=%.2f bat_charge=%.2f grid_exported=%.2f bat_discharge=%.2f grid_imported=%.2f sb2_house=%.2f",
+           pv_total, bat_charge, grid_exported, bat_discharge, grid_imported, sb2_house);
+
+  float home_day = std::max(pv_total - bat_charge - grid_exported + bat_discharge + grid_imported + sb2_house, 0.0f);
+  // DEBUG: Ergebnis loggen
+  ESP_LOGD("ring", "HOME_DAY RESULT: home_day=%.2f", home_day);
   
   // HA-Sensor home_day nur nutzen, wenn plausibel (> 0 und im Bereich der Bilanz)
   float ha_home_day = nz(in.home_day);
@@ -2445,9 +2464,10 @@ inline void slow_tick() {
   snprintf(buf, sizeof buf, "Autarkie %d %%", aut);
   set_text(ui.home_aut, buf);
   lv_obj_set_style_text_color(ui.home_aut, hex(aut >= 90 ? C_HOME : MUTED), 0);
-  // pv_total bereits oben berechnet (Zeile ~2427)
+  // pv_total bereits oben berechnet
   // Bat-Entladung: Hauptakku + Zweiter Akku (Solarbank 2)
   float bat_share = std::max(nz(in.discharge_day), 0.0f) + std::max(nz(in.bat2_discharge_day), 0.0f);
+  // PV-Anteil: PV_total - Grid-Export - Bat1-Ladung - Bat2-Ladung
   float pv_share = std::clamp(pv_total - grid_exported - nz(in.charge_day) - nz(in.bat2_charge_day), 0.0f, home_day);
   if (home_day > 0.01f) {
     int a_pv = (int) (pv_share / home_day * 360), a_bat = (int) (bat_share / home_day * 360);
@@ -2457,6 +2477,27 @@ inline void slow_tick() {
     arc_span(ui.home_mix[0], gap, a_pv - gap);
     arc_span(ui.home_mix[1], a_pv + gap, a_pv + a_bat - gap);
     arc_span(ui.home_mix[2], a_pv + a_bat + gap, 360 - gap);
+    // Debug-Logging für Home-Ring - alle Einzelquellen
+    // BAT1 (SH5 Hauptakku) - Sensoren liefern bereits positive Tageswerte (kWh)
+    float bat1_charge = nz(in.charge_day);
+    float bat1_discharge = nz(in.discharge_day);  // Sensor ist bereits positiv
+    // BAT2 (Solarbank 2) - eigene Tageswerte
+    float bat2_charge = nz(in.bat2_charge_day);
+    float bat2_discharge = nz(in.bat2_discharge_day);
+debug::ring(grid_imported, grid_exported,
+            nz(in.pv_day), nz(in.hoy_day),
+            bat1_charge, bat1_discharge,
+            bat2_charge, bat2_discharge,
+            0.0f, 0.0f,  // alte Grid-Sensoren
+            0.0f,  // home_day_ha
+            pv_share, bat_share, home_day,  // <-- HIER die berechneten Werte!
+            a_pv, a_bat);
+    // PV-Knoten Debug
+    debug::pv_node(nz(in.pv_day), nz(in.hoy_day), nz(in.sh5_pv_power), nz(in.pv_day), nz(in.forecast_today));
+    // PV-Grid Flow Debug
+    debug::flow_pv_grid(
+      std::max(0.0f, shown.pv - shown.home),  // PV->Grid Export
+      shown.pv, shown.grid, shown.home, shown.bat);
   } else {
     for (auto *a : ui.home_mix)
       set_visible(a, false);

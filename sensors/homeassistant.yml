@@ -7,11 +7,23 @@ sensor:
   # =====================================================================
   # TAGESWERTE (kWh bzw. m³, täglich zurückgesetzte Utility-Meter)
   # =====================================================================
-  # SH5 PV-Leistung (W) – wird in ESPHome zu Tages-kWh integriert
+  # SH5 PV Tagesertrag (kWh) - Tageszähler, resettet täglich
+  - platform: homeassistant
+    id: solar_power
+    entity_id: sensor.sh5_0rt_local_daily_yield
+    internal: true
+
+  # SH5 PV Live-Leistung (W) – wird in ESPHome zu Tages-kWh integriert
   # (SH5 hat keinen Tages-PV-Sensor, nur Lifetime in Wh)
   - platform: homeassistant
     id: sh5_pv_power
     entity_id: sensor.sh5_0rt_local_total_dc_power
+    internal: true
+
+  # SH5 PV Lifetime-Energie (Wh) – für Referenz/Backup
+  - platform: homeassistant
+    id: solar_power_legacy
+    entity_id: sensor.sh5_0rt_local_sh5_total_dc_energie
     internal: true
 
   # Zweiter Wechselrichter (Anker Solarbank) – Tagesertrag in kWh (hat Reset)
@@ -58,6 +70,11 @@ sensor:
     id: home_pv_via_battery_discharge
     entity_id: sensor.sh5_0rt_local_daily_pv_gen_battery_discharge
     internal: true
+  # Solarbank 2 Hausverbrauch Tageswert (resettet nachts)
+  - platform: homeassistant
+    id: home_solarbank2_house_consumption
+    entity_id: sensor.solarbank_2_e1600_pro_hausverbrauch_energie_tageswert
+    internal: true
   # Der kombinierte Tages-Hausverbrauch wird in ESPHome berechnet (Summe oben + Grid-Import)
   - platform: homeassistant
     id: home_power
@@ -100,10 +117,18 @@ sensor:
     entity_id: sensor.solarbank_2_e1600_pro_akkuleistung
     internal: true
 
+  # Live-Leistung (kW, signed): ENTLADEN = negativ, LADEN = positiv
+  # Für SB2 Hausverbrauch-Integration (Integration im ESPHome)
+  - platform: homeassistant
+    id: bat2_power
+    entity_id: sensor.solarbank_2_e1600_pro_akkuleistung
+    internal: true
+
   # Tages-Energien (kWh, resettet täglich in HA) - für Tageswerte direkt nutzen
+  # WICHTIG: Tageswerte, KEIN Lifetime!
   - platform: homeassistant
     id: battery2_discharge_day_sensor
-    entity_id: sensor.solarbank_2_e1600_pro_entladung_balkon_akku
+    entity_id: sensor.system_solarbank_2_e1600_pro_balkon_entladeenergie_neute
     internal: true
 
   - platform: homeassistant

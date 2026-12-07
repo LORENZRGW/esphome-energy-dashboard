@@ -1,4 +1,4 @@
-# Hintergrundbeleuchtung
+# Hintergrundbeleuchtung - Soft-Start um Spannungsspitzen zu vermeiden
 
 output:
   - platform: ledc
@@ -13,5 +13,5 @@ light:
     name: "Backlight"
     id: display_backlight
     output: backlight_output
-    restore_mode: ALWAYS_ON
-    default_transition_length: 1s
+    restore_mode: RESTORE_DEFAULT_OFF   # Startet AUS, wird in on_boot sanft hochgedimmt
+    default_transition_length: 500ms

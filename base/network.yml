@@ -1,8 +1,8 @@
 # Netzwerk und Kommunikation
 
 logger:
-  # DEBUG würde jedes einzelne HA-Sensor-Update loggen
-  level: INFO
+  # DEBUG für Ring-Debug-Logs (ESP_LOGD)
+  level: DEBUG
 
 wifi:
   ssid: !secret wifi_ssid

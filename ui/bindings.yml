@@ -18,12 +18,20 @@ sensor:
   - id: !extend battery2_power
     # Solarbank 2 Live-Leistung (kW, signed): Entladen=negativ, Laden=positiv
     # Unsere Konvention: discharge_power > 0, charge_power > 0
-    on_value: [lambda: "float p = x * 1000.0f; if (p < 0) { dash::in.bat2_discharge_power = -p; dash::in.bat2_charge_power = 0; } else { dash::in.bat2_discharge_power = 0; dash::in.bat2_charge_power = p; }"]
+    on_value:
+      - lambda: |-
+          float p = x * 1000.0f;  // kW -> W
+          if (p < 0) { dash::in.bat2_discharge_power = -p; dash::in.bat2_charge_power = 0; }
+          else { dash::in.bat2_discharge_power = 0; dash::in.bat2_charge_power = p; }
+  - id: !extend bat2_power
+    # Solarbank 2 Live-Leistung (kW, signed): Entladen=negativ, Laden=positiv
+    # Für SB2 Hausverbrauch-Integration
+    on_value: [lambda: "dash::in.bat2_power = x * 1000.0f;"]
   - id: !extend battery2_discharge_day_sensor
-    # Tages-Entladung kWh direkt aus HA (monoton steigend, resettet täglich)
+    # Tages-Entladung kWh direkt aus HA (monoton steigend, resettet täglich) - WICHTIG: Tageswert, KEIN Lifetime!
     on_value: [lambda: "if (!std::isnan(x) && x > dash::in.bat2_discharge_day) dash::in.bat2_discharge_day = x;"]
   - id: !extend battery2_charge_day_sensor
-    # Tages-Ladung kWh direkt aus HA (monoton steigend, resettet täglich)
+    # Tages-Ladung kWh direkt aus HA (monoton steigend, resettet täglich) - WICHTIG: Tageswert, KEIN Lifetime!
     on_value: [lambda: "if (!std::isnan(x) && x > dash::in.bat2_charge_day) dash::in.bat2_charge_day = x;"]
   - id: !extend boiler_temperature
     on_value: [lambda: "dash::in.boiler_temp = x;"]
@@ -39,6 +47,11 @@ sensor:
   - id: !extend sh5_pv_power
     # SH5 PV-Leistung (W) -- ESPHome integriert selbst zu Tages-kWh
     on_value: [lambda: "dash::in.sh5_pv_power = x;"]
+  
+  # NEU: SH5 PV Tagesertrag (kWh) - Tageszähler
+  - id: !extend solar_power
+    # Tageszähler: nur aktualisieren wenn Wert steigt (Schutz vor Glitches/Reset)
+    on_value: [lambda: "if (!std::isnan(x) && x > dash::in.pv_day) dash::in.pv_day = x;"]
   # UG (4 Räume) - IST und SOLL
   - id: !extend climate_ug_bad_ist
     on_value: [lambda: "dash::in.climate_ug_bad_ist = x;"]
@@ -96,6 +109,11 @@ sensor:
   - id: !extend solar_power_2
     # Tageszähler: nur aktualisieren wenn Wert steigt (Schutz vor Glitches)
     on_value: [lambda: "if (!std::isnan(x) && x > dash::in.hoy_day) dash::in.hoy_day = x;"]
+  
+  # NEU: Solarbank 2 Tages-Entladung (kWh, Tageszähler, resettet nachts)
+  - id: !extend battery2_discharge_day_sensor
+    # Tages-Entladung kWh direkt aus HA (monoton steigend, resettet täglich)
+    on_value: [lambda: "if (!std::isnan(x) && x > dash::in.bat2_discharge_day) dash::in.bat2_discharge_day = x;"]
   - id: !extend grid_power
     # Tageszähler: nur aktualisieren wenn Wert steigt (Mitternacht-Reset vermeiden)
     on_value: [lambda: "if (!std::isnan(x) && x > dash::in.import_day) dash::in.import_day = x;"]
@@ -113,18 +131,24 @@ sensor:
     # Tageszähler: nur aktualisieren wenn Wert steigt
     on_value: [lambda: "if (!std::isnan(x) && x > dash::in.home_pv_direct) dash::in.home_pv_direct = x;"]
   - id: !extend home_battery_discharge
-    # Tageszähler: nur aktualisieren wenn Wert steigt
+    # Tageszähler: Sensor liefert POSITIV (Entladung in kWh)
     on_value: [lambda: "if (!std::isnan(x) && x > dash::in.home_bat_discharge) dash::in.home_bat_discharge = x;"]
   - id: !extend home_pv_via_battery_discharge
     # Tageszähler: nur aktualisieren wenn Wert steigt
     on_value: [lambda: "if (!std::isnan(x) && x > dash::in.home_pv_via_bat) dash::in.home_pv_via_bat = x;"]
+  
+  # NEU: Solarbank 2 Hausverbrauch Tageswert (resettet nachts)
+  - id: !extend home_solarbank2_house_consumption
+    # Tageszähler: nur aktualisieren wenn Wert steigt
+    on_value: [lambda: "if (!std::isnan(x) && x > dash::in.home_sb2_house) dash::in.home_sb2_house = x;"]
+  
   # home_power (Grid-Import) - triggert Neuberechnung von home_day
   - id: !extend home_power
     on_value:
       - lambda: |-
           if (!std::isnan(x) && x > dash::in.grid_imported_day) dash::in.grid_imported_day = x;
-          // home_day = PV-Direkt + Bat-Entladung + PV-über-Bat + Grid-Import
-          dash::in.home_day = dashboard::nz(dash::in.home_pv_direct) + dashboard::nz(dash::in.home_bat_discharge) + dashboard::nz(dash::in.home_pv_via_bat) + dashboard::nz(dash::in.grid_imported_day);
+          // home_day = PV-Direkt + Bat1-Entladung + Bat2-Entladung + PV-über-Bat + Grid-Import + SB2-Hausverbrauch
+          dash::in.home_day = dashboard::nz(dash::in.home_pv_direct) + dashboard::nz(dash::in.home_bat_discharge) + dashboard::nz(dash::in.bat2_discharge_day) + dashboard::nz(dash::in.home_pv_via_bat) + dashboard::nz(dash::in.grid_imported_day) + dashboard::nz(dash::in.home_sb2_house);
   - id: !extend battery_charge
     # Tageszähler: nur aktualisieren wenn Wert steigt (Mitternacht-Reset vermeiden)
     on_value: [lambda: "if (!std::isnan(x) && x > dash::in.charge_day) dash::in.charge_day = x;"]

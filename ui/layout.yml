@@ -137,7 +137,7 @@ lvgl:
 
 esphome:
   on_boot:
-    - priority: -10
+    - priority: 500
       then:
         - lambda: |-
             dash::font = {id(font_36b)->get_lv_font(), id(font_32b)->get_lv_font(), id(font_28b)->get_lv_font(), id(font_24b)->get_lv_font(), id(font_20b)->get_lv_font(),
@@ -172,6 +172,76 @@ esphome:
             dash::build(id(page_dashboard).obj, id(page_today).obj, id(page_temperature).obj,
                         id(page_floor_ug).obj, id(page_floor_eg).obj, id(page_floor_og).obj, id(page_floor_dg).obj,
                         id(page_pv_wetter).obj, id(page_pv_diagram).obj, id(page_v_einstellung).obj);
+            lv_obj_clear_flag(id(loading_overlay), LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(id(loading_status), "Core initialisiert...");
+            // Debug-Modus aus Substitution setzen
+            const char* dbg = "${debug_mode}";
+            if (strcmp(dbg, "off") == 0) debug::mode = debug::DEBUG_OFF;
+            else if (strcmp(dbg, "ring") == 0) debug::mode = debug::DEBUG_RING;
+            else if (strcmp(dbg, "flows") == 0) debug::mode = debug::DEBUG_FLOWS;
+            else if (strcmp(dbg, "all") == 0) debug::mode = debug::DEBUG_ALL;
+            ESP_LOGI("boot", "Debug-Modus: %s", dbg);
+
+    - priority: -10
+      then:
+        - delay: 3s
+        - lambda: |-
+            lv_label_set_text(id(loading_status), "Display & WiFi stabilisieren...");
+
+    - priority: -20
+      then:
+        - lambda: |-
+            lv_label_set_text(id(loading_status), "Display aktivieren...");
+        - light.turn_on:
+            id: display_backlight
+            brightness: 10%
+            transition_length: 0s
+        - delay: 500ms
+        - lambda: |-
+            lv_label_set_text(id(loading_status), "Backlight 10%...");
+
+    - priority: -30
+      then:
+        - light.turn_on:
+            id: display_backlight
+            brightness: 30%
+            transition_length: 500ms
+        - delay: 500ms
+        - lambda: |-
+            lv_label_set_text(id(loading_status), "Backlight 30%...");
+
+    - priority: -40
+      then:
+        - light.turn_on:
+            id: display_backlight
+            brightness: 60%
+            transition_length: 500ms
+        - delay: 500ms
+        - lambda: |-
+            lv_label_set_text(id(loading_status), "Backlight 60%...");
+
+    - priority: -50
+      then:
+        - light.turn_on:
+            id: display_backlight
+            brightness: 100%
+            transition_length: 500ms
+        - delay: 500ms
+        - lambda: |-
+            lv_label_set_text(id(loading_status), "Display bereit!");
+
+    - priority: -100
+      then:
+        - lambda: |-
+            lv_label_set_text(id(loading_status), "UI aufbauen...");
+            dash::start_boot();
+
+    - priority: -200
+      then:
+        - delay: 1s
+        - lambda: |-
+            lv_obj_add_flag(id(loading_overlay), LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(id(loading_status), "Fertig!");
 
 interval:
   # Animationen (~30 Bilder/s), nur wenn die Flussseite sichtbar und das Display an ist
